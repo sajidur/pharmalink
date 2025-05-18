@@ -1,26 +1,32 @@
 
 "use client";
 
+import React, { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Receipt, PlusCircle, Search, MoreHorizontal, TrendingDown, Filter } from "lucide-react";
-import React, { useState } from 'react';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
+import { Receipt, PlusCircle, Search, MoreHorizontal, TrendingDown, Filter, Edit2, UploadCloud } from "lucide-react";
+import { useForm, type SubmitHandler, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { format } from 'date-fns';
 
 interface Expense {
   id: string;
-  date: string;
+  date: string; // ISO string for date
   category: string;
   description: string;
   amount: number;
   receiptUrl?: string;
 }
 
-const MOCK_EXPENSE_CATEGORIES = ['Rent', 'Utilities', 'Salaries', 'Marketing', 'Supplies', 'Maintenance', 'Other'];
+const MOCK_EXPENSE_CATEGORIES_INITIAL = ['Rent', 'Utilities', 'Salaries', 'Marketing', 'Supplies', 'Maintenance', 'Other'];
 
 const MOCK_EXPENSES: Expense[] = [
   { id: 'EXP001', date: '2024-07-01', category: 'Rent', description: 'Monthly shop rent', amount: 2000.00 },
@@ -29,22 +35,88 @@ const MOCK_EXPENSES: Expense[] = [
   { id: 'EXP004', date: '2024-07-15', category: 'Marketing', description: 'Online ad campaign', amount: 300.00 },
 ];
 
+const expenseSchema = z.object({
+  date: z.date({ required_error: "Date is required." }),
+  category: z.string().min(1, "Please select or add a category"),
+  newCategoryName: z.string().optional(),
+  description: z.string().min(3, "Description must be at least 3 characters"),
+  amount: z.coerce.number().positive("Amount must be a positive number"),
+  receiptUrl: z.string().url("Must be a valid URL").optional().or(z.literal('')),
+}).refine(data => {
+  if (data.category === 'add_new_category' && (!data.newCategoryName || data.newCategoryName.trim().length < 2)) {
+    return false;
+  }
+  return true;
+}, {
+  message: "New category name must be at least 2 characters if adding new.",
+  path: ["newCategoryName"],
+});
+
+type ExpenseFormData = z.infer<typeof expenseSchema>;
 
 export default function ExpenseManagementPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [expenses, setExpenses] = useState<Expense[]>(MOCK_EXPENSES);
   const [filterCategory, setFilterCategory] = useState('all');
   const [filterDate, setFilterDate] = useState<Date | undefined>(undefined);
+  const [isAddExpenseDialogOpen, setIsAddExpenseDialogOpen] = useState(false);
+  const [availableCategories, setAvailableCategories] = useState<string[]>(MOCK_EXPENSE_CATEGORIES_INITIAL);
+  const [isAddingNewCategory, setIsAddingNewCategory] = useState(false);
 
+  const { register, handleSubmit, reset, control, watch, setValue, formState: { errors } } = useForm<ExpenseFormData>({
+    resolver: zodResolver(expenseSchema),
+    defaultValues: {
+        date: new Date(),
+        category: '',
+        newCategoryName: '',
+        description: '',
+        amount: 0,
+        receiptUrl: '',
+    }
+  });
+
+  const watchDialogCategory = watch("category");
+
+  React.useEffect(() => {
+    if (watchDialogCategory === 'add_new_category') {
+      setIsAddingNewCategory(true);
+    } else {
+      setIsAddingNewCategory(false);
+      setValue('newCategoryName', ''); 
+    }
+  }, [watchDialogCategory, setValue]);
 
   const filteredExpenses = expenses.filter(expense =>
     (expense.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
      expense.category.toLowerCase().includes(searchTerm.toLowerCase())) &&
     (filterCategory === 'all' || expense.category === filterCategory) &&
-    (!filterDate || expense.date === filterDate.toISOString().split('T')[0])
+    (!filterDate || expense.date === format(filterDate, 'yyyy-MM-dd'))
   );
 
   const totalExpenses = filteredExpenses.reduce((sum, exp) => sum + exp.amount, 0);
+
+  const handleAddExpense: SubmitHandler<ExpenseFormData> = (data) => {
+    let finalCategory = data.category;
+    if (data.category === 'add_new_category' && data.newCategoryName) {
+      finalCategory = data.newCategoryName.trim();
+      if (!availableCategories.includes(finalCategory)) {
+        setAvailableCategories(prev => [...prev, finalCategory].sort());
+      }
+    }
+
+    const newExpense: Expense = {
+      id: `EXP${String(expenses.length + 1).padStart(3, '0')}`,
+      date: format(data.date, 'yyyy-MM-dd'),
+      category: finalCategory,
+      description: data.description,
+      amount: data.amount,
+      receiptUrl: data.receiptUrl || undefined,
+    };
+    setExpenses(prev => [...prev, newExpense]);
+    reset();
+    setIsAddingNewCategory(false);
+    setIsAddExpenseDialogOpen(false);
+  };
 
   return (
     <div className="container mx-auto">
@@ -55,9 +127,92 @@ export default function ExpenseManagementPage() {
           </h1>
           <p className="text-muted-foreground">Track and manage all business operational expenses.</p>
         </div>
-        <Button className="mt-4 sm:mt-0">
-          <PlusCircle className="mr-2 h-4 w-4" /> Add New Expense
-        </Button>
+        <Dialog open={isAddExpenseDialogOpen} onOpenChange={(isOpen) => {
+            setIsAddExpenseDialogOpen(isOpen);
+            if (!isOpen) {
+                reset();
+                setIsAddingNewCategory(false);
+            }
+        }}>
+          <DialogTrigger asChild>
+            <Button className="mt-4 sm:mt-0">
+              <PlusCircle className="mr-2 h-4 w-4" /> Add New Expense
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Add New Expense</DialogTitle>
+              <DialogDescription>
+                Fill in the details for the new expense.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSubmit(handleAddExpense)}>
+              <div className="grid gap-4 py-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="exp_date">Date</Label>
+                  <Controller
+                    name="date"
+                    control={control}
+                    render={({ field }) => <DatePicker date={field.value} onDateChange={field.onChange} />}
+                  />
+                  {errors.date && <p className="text-destructive text-xs">{errors.date.message}</p>}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="exp_category">Category</Label>
+                  <Controller
+                    name="category"
+                    control={control}
+                    render={({ field }) => (
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <SelectTrigger id="exp_category">
+                                <SelectValue placeholder="Select a category" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {availableCategories.map(cat => (
+                                <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                                ))}
+                                <SelectItem value="add_new_category">Add New Category...</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    )}
+                  />
+                  {errors.category && <p className="text-destructive text-xs">{errors.category.message}</p>}
+                </div>
+
+                {isAddingNewCategory && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="exp_newCategoryName">New Category Name</Label>
+                    <Input id="exp_newCategoryName" {...register("newCategoryName")} />
+                    {errors.newCategoryName && <p className="text-destructive text-xs">{errors.newCategoryName.message}</p>}
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="exp_description">Description</Label>
+                  <Input id="exp_description" {...register("description")} />
+                  {errors.description && <p className="text-destructive text-xs">{errors.description.message}</p>}
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="exp_amount">Amount ($)</Label>
+                  <Input id="exp_amount" type="number" step="0.01" {...register("amount")} />
+                  {errors.amount && <p className="text-destructive text-xs">{errors.amount.message}</p>}
+                </div>
+                 <div className="space-y-1.5">
+                  <Label htmlFor="exp_receiptUrl">Receipt URL (Optional)</Label>
+                  <Input id="exp_receiptUrl" {...register("receiptUrl")} placeholder="https://example.com/receipt.pdf" />
+                  {errors.receiptUrl && <p className="text-destructive text-xs">{errors.receiptUrl.message}</p>}
+                </div>
+              </div>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button type="button" variant="outline">Cancel</Button>
+                </DialogClose>
+                <Button type="submit">Add Expense</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       </header>
 
       <Card className="shadow-xl mb-6">
@@ -78,7 +233,6 @@ export default function ExpenseManagementPage() {
             </div>
         </CardContent>
       </Card>
-
 
       <Card className="shadow-xl">
         <CardHeader>
@@ -103,14 +257,14 @@ export default function ExpenseManagementPage() {
                     </SelectTrigger>
                     <SelectContent>
                     <SelectItem value="all">All Categories</SelectItem>
-                    {MOCK_EXPENSE_CATEGORIES.map(category => (
+                    {availableCategories.map(category => (
                         <SelectItem key={category} value={category}>{category}</SelectItem>
                     ))}
                     </SelectContent>
                 </Select>
             </div>
              <DatePicker date={filterDate} onDateChange={setFilterDate} />
-             {filterDate && <Button variant="ghost" size="sm" onClick={() => setFilterDate(undefined)}>Clear Date</Button>}
+             {(filterDate || filterCategory !== 'all') && <Button variant="ghost" size="sm" onClick={() => { setFilterDate(undefined); setFilterCategory('all'); }}>Clear Filters</Button>}
           </div>
         </CardHeader>
         <CardContent>
@@ -130,7 +284,7 @@ export default function ExpenseManagementPage() {
               {filteredExpenses.length > 0 ? filteredExpenses.map((expense) => (
                 <TableRow key={expense.id}>
                   <TableCell className="font-medium">{expense.id}</TableCell>
-                  <TableCell>{expense.date}</TableCell>
+                  <TableCell>{format(new Date(expense.date + 'T00:00:00'), 'PP')}</TableCell> {/* Ensure correct date parsing */}
                   <TableCell><span className="px-2 py-1 text-xs rounded-full bg-muted text-muted-foreground">{expense.category}</span></TableCell>
                   <TableCell>{expense.description}</TableCell>
                   <TableCell className="text-right">${expense.amount.toFixed(2)}</TableCell>
@@ -151,8 +305,8 @@ export default function ExpenseManagementPage() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuItem>Edit Expense</DropdownMenuItem>
-                        <DropdownMenuItem>Upload Receipt</DropdownMenuItem>
+                        <DropdownMenuItem><Edit2 className="mr-2 h-4 w-4"/>Edit Expense</DropdownMenuItem>
+                        <DropdownMenuItem><UploadCloud className="mr-2 h-4 w-4"/>Upload Receipt</DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem className="text-destructive">Delete Expense</DropdownMenuItem>
                       </DropdownMenuContent>
@@ -173,3 +327,5 @@ export default function ExpenseManagementPage() {
     </div>
   );
 }
+
+    
