@@ -5,9 +5,14 @@ import React, { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
 import { Contact, MoreHorizontal, PlusCircle, Search } from "lucide-react";
+import { useForm, type SubmitHandler } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 
 // Mock customer data type
 interface Customer {
@@ -24,14 +29,40 @@ const MOCK_CUSTOMERS: Customer[] = [
   { id: 'CUST003', name: 'Charlie Brown', email: 'charlie@example.com', phone: '555-0103', joinedDate: '2023-03-10' },
 ];
 
+const customerSchema = z.object({
+  name: z.string().min(2, "Name must be at least 2 characters"),
+  email: z.string().email("Invalid email address"),
+  phone: z.string().min(10, "Phone number seems too short").regex(/^\+?[0-9\s-()]*$/, "Invalid phone number format"),
+});
+
+type CustomerFormData = z.infer<typeof customerSchema>;
+
 export default function CustomerManagementPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [customers, setCustomers] = useState<Customer[]>(MOCK_CUSTOMERS);
+  const [isAddCustomerDialogOpen, setIsAddCustomerDialogOpen] = useState(false);
+
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<CustomerFormData>({
+    resolver: zodResolver(customerSchema),
+  });
 
   const filteredCustomers = customers.filter(customer =>
     customer.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     customer.email.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  const handleAddCustomer: SubmitHandler<CustomerFormData> = (data) => {
+    const newCustomer: Customer = {
+      id: `CUST${String(customers.length + 1).padStart(3, '0')}`,
+      name: data.name,
+      email: data.email,
+      phone: data.phone,
+      joinedDate: new Date().toISOString().split('T')[0], // Current date
+    };
+    setCustomers(prev => [...prev, newCustomer]);
+    reset();
+    setIsAddCustomerDialogOpen(false);
+  };
 
   return (
     <div className="container mx-auto">
@@ -42,9 +73,46 @@ export default function CustomerManagementPage() {
           </h1>
           <p className="text-muted-foreground">Manage customer information and history.</p>
         </div>
-        <Button className="mt-4 sm:mt-0">
-          <PlusCircle className="mr-2 h-4 w-4" /> Add New Customer
-        </Button>
+        <Dialog open={isAddCustomerDialogOpen} onOpenChange={setIsAddCustomerDialogOpen}>
+          <DialogTrigger asChild>
+            <Button className="mt-4 sm:mt-0">
+              <PlusCircle className="mr-2 h-4 w-4" /> Add New Customer
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle>Add New Customer</DialogTitle>
+              <DialogDescription>
+                Fill in the details below to add a new customer.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSubmit(handleAddCustomer)}>
+              <div className="grid gap-4 py-4">
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="name" className="text-right">Name</Label>
+                  <Input id="name" {...register("name")} className="col-span-3" />
+                  {errors.name && <p className="col-span-4 text-destructive text-xs text-right">{errors.name.message}</p>}
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="email" className="text-right">Email</Label>
+                  <Input id="email" type="email" {...register("email")} className="col-span-3" />
+                  {errors.email && <p className="col-span-4 text-destructive text-xs text-right">{errors.email.message}</p>}
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="phone" className="text-right">Phone</Label>
+                  <Input id="phone" {...register("phone")} className="col-span-3" />
+                  {errors.phone && <p className="col-span-4 text-destructive text-xs text-right">{errors.phone.message}</p>}
+                </div>
+              </div>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button type="button" variant="outline">Cancel</Button>
+                </DialogClose>
+                <Button type="submit">Add Customer</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       </header>
 
       <Card className="shadow-xl">

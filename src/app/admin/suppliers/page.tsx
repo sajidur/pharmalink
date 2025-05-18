@@ -5,9 +5,14 @@ import React, { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Truck, MoreHorizontal, PlusCircle, Search } from "lucide-react"; // Using Truck as a placeholder for suppliers
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
+import { Truck, MoreHorizontal, PlusCircle, Search } from "lucide-react";
+import { useForm, type SubmitHandler } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 
 // Mock supplier data type
 interface Supplier {
@@ -25,14 +30,43 @@ const MOCK_SUPPLIERS: Supplier[] = [
   { id: 'SUP003', name: 'NutriLife Ltd.', contactPerson: 'Peter Jones', email: 'peter.jones@nutrilife.com', phone: '555-0203', lastOrderDate: '2024-07-10' },
 ];
 
+const supplierSchema = z.object({
+  name: z.string().min(2, "Supplier name must be at least 2 characters"),
+  contactPerson: z.string().min(2, "Contact person name must be at least 2 characters"),
+  email: z.string().email("Invalid email address"),
+  phone: z.string().min(10, "Phone number seems too short").regex(/^\+?[0-9\s-()]*$/, "Invalid phone number format"),
+});
+
+type SupplierFormData = z.infer<typeof supplierSchema>;
+
+
 export default function SupplierManagementPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [suppliers, setSuppliers] = useState<Supplier[]>(MOCK_SUPPLIERS);
+  const [isAddSupplierDialogOpen, setIsAddSupplierDialogOpen] = useState(false);
+
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<SupplierFormData>({
+    resolver: zodResolver(supplierSchema),
+  });
 
   const filteredSuppliers = suppliers.filter(supplier =>
     supplier.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     supplier.contactPerson.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  const handleAddSupplier: SubmitHandler<SupplierFormData> = (data) => {
+    const newSupplier: Supplier = {
+      id: `SUP${String(suppliers.length + 1).padStart(3, '0')}`,
+      name: data.name,
+      contactPerson: data.contactPerson,
+      email: data.email,
+      phone: data.phone,
+      lastOrderDate: new Date().toISOString().split('T')[0], // Current date as placeholder
+    };
+    setSuppliers(prev => [...prev, newSupplier]);
+    reset();
+    setIsAddSupplierDialogOpen(false);
+  };
 
   return (
     <div className="container mx-auto">
@@ -43,9 +77,51 @@ export default function SupplierManagementPage() {
           </h1>
           <p className="text-muted-foreground">Manage supplier information and purchase orders.</p>
         </div>
-        <Button className="mt-4 sm:mt-0">
-          <PlusCircle className="mr-2 h-4 w-4" /> Add New Supplier
-        </Button>
+        <Dialog open={isAddSupplierDialogOpen} onOpenChange={setIsAddSupplierDialogOpen}>
+          <DialogTrigger asChild>
+            <Button className="mt-4 sm:mt-0">
+              <PlusCircle className="mr-2 h-4 w-4" /> Add New Supplier
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle>Add New Supplier</DialogTitle>
+              <DialogDescription>
+                Fill in the details below to add a new supplier.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSubmit(handleAddSupplier)}>
+              <div className="grid gap-4 py-4">
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="s_name" className="text-right">Name</Label>
+                  <Input id="s_name" {...register("name")} className="col-span-3" />
+                  {errors.name && <p className="col-span-4 text-destructive text-xs text-right">{errors.name.message}</p>}
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="s_contactPerson" className="text-right">Contact Person</Label>
+                  <Input id="s_contactPerson" {...register("contactPerson")} className="col-span-3" />
+                  {errors.contactPerson && <p className="col-span-4 text-destructive text-xs text-right">{errors.contactPerson.message}</p>}
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="s_email" className="text-right">Email</Label>
+                  <Input id="s_email" type="email" {...register("email")} className="col-span-3" />
+                  {errors.email && <p className="col-span-4 text-destructive text-xs text-right">{errors.email.message}</p>}
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="s_phone" className="text-right">Phone</Label>
+                  <Input id="s_phone" {...register("phone")} className="col-span-3" />
+                  {errors.phone && <p className="col-span-4 text-destructive text-xs text-right">{errors.phone.message}</p>}
+                </div>
+              </div>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button type="button" variant="outline">Cancel</Button>
+                </DialogClose>
+                <Button type="submit">Add Supplier</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       </header>
 
       <Card className="shadow-xl">
