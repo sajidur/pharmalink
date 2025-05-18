@@ -3,7 +3,7 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { UsersCog, UserPlus, ListChecks, MessageSquare } from "lucide-react"; // UsersCog as main icon
+import { UserCog, UserPlus, ListChecks, MessageSquare } from "lucide-react"; // UserCog as main icon
 
 export default function CrmPage() {
   return (
@@ -11,7 +11,7 @@ export default function CrmPage() {
       <header className="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center">
         <div>
           <h1 className="text-3xl font-bold text-primary flex items-center">
-            <UsersCog className="mr-3 h-8 w-8" /> CRM
+            <UserCog className="mr-3 h-8 w-8" /> CRM
           </h1>
           <p className="text-muted-foreground">Customer Relationship Management.</p>
         </div>
