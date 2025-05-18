@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,21 +9,38 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MOCK_MEDICATIONS } from '@/lib/constants'; // Assuming MOCK_MEDICATIONS for search
-import type { Medication, CartItem } from '@/types';
-import { ShoppingBag, Search, PlusCircle, MinusCircle, Trash2, UserCircle, CreditCard, Printer, DollarSign, ShoppingCart } from "lucide-react";
+import { MOCK_MEDICATIONS } from '@/lib/constants';
+import type { Medication } from '@/types'; // Keep Medication type
+import { ShoppingBag, Search, PlusCircle, MinusCircle, Trash2, UserCircle, CreditCard, DollarSign, ShoppingCart } from "lucide-react";
 import Image from 'next/image';
+import { InvoiceDialog } from '@/components/pos/invoice-dialog'; // Import the new InvoiceDialog
+import { useToast } from '@/hooks/use-toast';
 
-// Simplified version of CartItem for POS
-interface POSCartItem extends Medication {
+
+// This interface needs to be defined here or imported if it's shared (e.g. from types/index.ts)
+// For now, defining it here to match what InvoiceDialog might expect.
+export interface POSCartItem extends Medication {
   quantity: number;
 }
+
+interface CompletedSaleData {
+  cart: POSCartItem[];
+  customerName?: string;
+  subtotal: number;
+  tax: number;
+  total: number;
+  orderId: string;
+}
+
 
 export default function POSPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState<Medication[]>([]);
   const [cart, setCart] = useState<POSCartItem[]>([]);
-  const [selectedCustomer, setSelectedCustomer] = useState<string | undefined>(undefined);
+  const [selectedCustomer, setSelectedCustomer] = useState<string | undefined>("walk-in"); // Default to walk-in
+  const [isInvoiceDialogOpen, setIsInvoiceDialogOpen] = useState(false);
+  const [completedSaleData, setCompletedSaleData] = useState<CompletedSaleData | null>(null);
+  const { toast } = useToast();
 
   const handleSearch = () => {
     if (!searchTerm.trim()) {
@@ -32,7 +49,7 @@ export default function POSPage() {
     }
     const results = MOCK_MEDICATIONS.filter(med =>
       med.name.toLowerCase().includes(searchTerm.toLowerCase())
-    ).slice(0, 10); // Limit results for display
+    ).slice(0, 10);
     setSearchResults(results);
   };
 
@@ -40,19 +57,30 @@ export default function POSPage() {
     setCart(prevCart => {
       const existingItem = prevCart.find(item => item.id === medication.id);
       if (existingItem) {
-        return prevCart.map(item =>
-          item.id === medication.id ? { ...item, quantity: Math.min(item.quantity + 1, item.stock) } : item
-        );
+        if (existingItem.quantity < medication.stock) {
+          return prevCart.map(item =>
+            item.id === medication.id ? { ...item, quantity: item.quantity + 1 } : item
+          );
+        } else {
+          toast({ title: "Max stock reached", description: `Cannot add more ${medication.name} to cart.`, variant: "destructive" });
+          return prevCart;
+        }
       }
       return [...prevCart, { ...medication, quantity: 1 }];
     });
   };
 
   const handleUpdateQuantity = (id: string, quantity: number) => {
-    setCart(prevCart =>
-      prevCart.map(item => (item.id === id ? { ...item, quantity: Math.max(0, Math.min(quantity, item.stock)) } : item))
-               .filter(item => item.quantity > 0)
-    );
+    setCart(prevCart => {
+      const itemToUpdate = prevCart.find(item => item.id === id);
+      if (itemToUpdate && quantity > itemToUpdate.stock) {
+         toast({ title: "Max stock reached", description: `Cannot set quantity of ${itemToUpdate.name} above stock.`, variant: "destructive" });
+         return prevCart.map(item => (item.id === id ? { ...item, quantity: Math.max(0, Math.min(item.stock, item.stock)) } : item))
+                       .filter(item => item.quantity > 0);
+      }
+      return prevCart.map(item => (item.id === id ? { ...item, quantity: Math.max(0, quantity) } : item))
+                     .filter(item => item.quantity > 0);
+    });
   };
 
   const handleRemoveItem = (id: string) => {
@@ -60,8 +88,44 @@ export default function POSPage() {
   };
 
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const tax = subtotal * 0.05; // Example tax rate
+  const taxRate = 0.05; // 5% tax rate
+  const tax = subtotal * taxRate;
   const total = subtotal + tax;
+
+  const handleProceedToPayment = () => {
+    if (cart.length === 0) {
+      toast({ title: "Cart is empty", description: "Please add items to the cart before proceeding.", variant: "destructive" });
+      return;
+    }
+
+    const MOCK_CUSTOMERS_NAMES: Record<string, string> = {
+        "walk-in": "Walk-in Customer",
+        "CUST001": "Alice Wonderland",
+        "CUST002": "Bob The Builder",
+    };
+
+    const customerName = selectedCustomer ? MOCK_CUSTOMERS_NAMES[selectedCustomer] : "Walk-in Customer";
+    
+    const saleData: CompletedSaleData = {
+      cart,
+      customerName: customerName,
+      subtotal,
+      tax,
+      total,
+      orderId: `ORD-${Date.now().toString().slice(-6)}` // Simple unique order ID
+    };
+    
+    setCompletedSaleData(saleData);
+    setIsInvoiceDialogOpen(true);
+
+    // Simulate sale completion: Clear cart and reset customer
+    setCart([]);
+    // setSearchTerm(''); // Optionally clear search
+    // setSearchResults([]); // Optionally clear search results
+    setSelectedCustomer("walk-in"); // Reset to default customer
+
+    toast({ title: "Sale Processed", description: "Invoice generated successfully." });
+  };
 
   return (
     <div className="container mx-auto">
@@ -126,7 +190,7 @@ export default function POSPage() {
                 <Label htmlFor="customer-select" className="flex items-center mb-1"><UserCircle className="mr-2 h-4 w-4 text-muted-foreground"/> Customer</Label>
                 <Select onValueChange={setSelectedCustomer} value={selectedCustomer}>
                   <SelectTrigger id="customer-select">
-                    <SelectValue placeholder="Select Customer (Optional)" />
+                    <SelectValue placeholder="Select Customer" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="walk-in">Walk-in Customer</SelectItem>
@@ -151,7 +215,14 @@ export default function POSPage() {
                         <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleUpdateQuantity(item.id, item.quantity - 1)}>
                           <MinusCircle className="h-3 w-3" />
                         </Button>
-                        <span className="w-5 text-center text-xs">{item.quantity}</span>
+                        <Input 
+                            type="number"
+                            value={item.quantity}
+                            onChange={(e) => handleUpdateQuantity(item.id, parseInt(e.target.value,10) || 0)}
+                            className="w-10 h-6 text-center text-xs p-0 border-0 focus-visible:ring-0 bg-transparent"
+                            min="0"
+                            max={item.stock}
+                        />
                         <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleUpdateQuantity(item.id, item.quantity + 1)} disabled={item.quantity >= item.stock}>
                           <PlusCircle className="h-3 w-3" />
                         </Button>
@@ -168,23 +239,29 @@ export default function POSPage() {
                   <Separator />
                   <div className="space-y-1 text-sm">
                     <div className="flex justify-between"><span>Subtotal:</span><span>${subtotal.toFixed(2)}</span></div>
-                    <div className="flex justify-between"><span>Tax (5%):</span><span>${tax.toFixed(2)}</span></div>
+                    <div className="flex justify-between"><span>Tax ({taxRate * 100}%):</span><span>${tax.toFixed(2)}</span></div>
                     <div className="flex justify-between font-semibold text-base"><span>Total:</span><span>${total.toFixed(2)}</span></div>
                   </div>
                 </>
               )}
             </CardContent>
             <CardFooter className="flex flex-col gap-2">
-              <Button className="w-full" disabled={cart.length === 0}>
+              <Button className="w-full" disabled={cart.length === 0} onClick={handleProceedToPayment}>
                 <CreditCard className="mr-2 h-4 w-4" /> Proceed to Payment
               </Button>
-              <Button variant="outline" className="w-full" disabled={cart.length === 0}>
-                 <Printer className="mr-2 h-4 w-4" /> Print Invoice (Placeholder)
-              </Button>
+              {/* The old print button is removed as printing is now handled in the dialog */}
             </CardFooter>
           </Card>
         </div>
       </div>
+      {completedSaleData && (
+        <InvoiceDialog 
+          isOpen={isInvoiceDialogOpen} 
+          onOpenChange={setIsInvoiceDialogOpen} 
+          saleData={completedSaleData} 
+        />
+      )}
     </div>
   );
 }
+
