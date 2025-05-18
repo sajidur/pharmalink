@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button';
 import { 
   Home, ShoppingCart, BrainCircuit, Users, LogIn, ScrollText, Settings, 
   PackageSearch, Pill, BarChart3, CalendarDays, CalendarRange, ShoppingBag, 
-  Contact, Truck as SupplierIcon, Megaphone, UsersCog, Mail as NewsletterIcon 
+  Contact, Truck as SupplierIcon, Megaphone, UserCog, Mail as NewsletterIcon 
 } from 'lucide-react';
 import { PharmaLinkLogo } from '@/components/icons/PharmaLinkLogo';
 import React from 'react';
@@ -41,7 +41,7 @@ const navItems = [
   { href: '/admin/suppliers', label: 'Supplier Management', icon: SupplierIcon },
   { type: 'separator', label: 'Engagement' },
   { href: '/admin/marketing', label: 'Marketing', icon: Megaphone },
-  { href: '/admin/crm', label: 'CRM', icon: UsersCog },
+  { href: '/admin/crm', label: 'CRM', icon: UserCog },
   { href: '/admin/newsletter', label: 'Newsletter', icon: NewsletterIcon },
 ];
 
