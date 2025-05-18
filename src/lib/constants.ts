@@ -1,3 +1,4 @@
+
 import type { Medication, Order } from '@/types';
 
 export const MOCK_MEDICATIONS: Medication[] = [
@@ -11,6 +12,7 @@ export const MOCK_MEDICATIONS: Medication[] = [
     category: 'Pain Relief',
     dosageForm: 'Tablets',
     manufacturer: 'Generic Pharma',
+    unit: 'box of 24',
     dataAiHint: 'pills medicine',
   },
   {
@@ -23,6 +25,7 @@ export const MOCK_MEDICATIONS: Medication[] = [
     category: 'Antibiotics',
     dosageForm: 'Capsules',
     manufacturer: 'MediCore',
+    unit: 'bottle of 30',
     dataAiHint: 'capsules antibiotic',
   },
   {
@@ -35,6 +38,7 @@ export const MOCK_MEDICATIONS: Medication[] = [
     category: 'Pain Relief',
     dosageForm: 'Liquid',
     manufacturer: 'HealthWell',
+    unit: '100ml bottle',
     dataAiHint: 'syrup bottle',
   },
   {
@@ -47,6 +51,7 @@ export const MOCK_MEDICATIONS: Medication[] = [
     category: 'Vitamins & Supplements',
     dosageForm: 'Effervescent Tablets',
     manufacturer: 'NutriLife',
+    unit: 'tube of 20',
     dataAiHint: 'vitamin tablets',
   },
   {
@@ -59,6 +64,7 @@ export const MOCK_MEDICATIONS: Medication[] = [
     category: 'Allergy Relief',
     dosageForm: 'Tablets',
     manufacturer: 'AllerFree',
+    unit: 'pack of 10',
     dataAiHint: 'allergy pills',
   },
 ];
@@ -98,3 +104,5 @@ export const MOCK_ORDERS: Order[] = [
     shippingAddress: '789 Kite Avenue, Peanuts Town',
   },
 ];
+
+    

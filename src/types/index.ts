@@ -9,6 +9,7 @@ export interface Medication {
   category?: string; // e.g., 'Pain Relief', 'Antibiotics'
   dosageForm?: string; // e.g., 'Tablet', 'Syrup', 'Capsule'
   manufacturer?: string;
+  unit?: string; // e.g., 'tablets', 'ml', 'bottle'
   dataAiHint?: string;
 }
 
@@ -38,3 +39,5 @@ export interface User {
   role: 'Customer' | 'Staff' | 'Admin';
 }
 
+
+    

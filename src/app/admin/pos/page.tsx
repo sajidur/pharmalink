@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,15 +10,12 @@ import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MOCK_MEDICATIONS } from '@/lib/constants';
-import type { Medication } from '@/types'; // Keep Medication type
-import { ShoppingBag, Search, PlusCircle, MinusCircle, Trash2, UserCircle, CreditCard, DollarSign, ShoppingCart } from "lucide-react";
+import type { Medication } from '@/types';
+import { ShoppingBag, Search, PlusCircle, MinusCircle, Trash2, UserCircle, CreditCard, Percent, ShoppingCart, Receipt } from "lucide-react";
 import Image from 'next/image';
-import { InvoiceDialog } from '@/components/pos/invoice-dialog'; // Import the new InvoiceDialog
+import { InvoiceDialog } from '@/components/pos/invoice-dialog';
 import { useToast } from '@/hooks/use-toast';
 
-
-// This interface needs to be defined here or imported if it's shared (e.g. from types/index.ts)
-// For now, defining it here to match what InvoiceDialog might expect.
 export interface POSCartItem extends Medication {
   quantity: number;
 }
@@ -27,31 +24,35 @@ interface CompletedSaleData {
   cart: POSCartItem[];
   customerName?: string;
   subtotal: number;
+  discountApplied: number; // Percentage
+  discountAmount: number;
+  taxableAmount: number;
   tax: number;
   total: number;
   orderId: string;
 }
 
-
 export default function POSPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState<Medication[]>([]);
   const [cart, setCart] = useState<POSCartItem[]>([]);
-  const [selectedCustomer, setSelectedCustomer] = useState<string | undefined>("walk-in"); // Default to walk-in
+  const [selectedCustomer, setSelectedCustomer] = useState<string | undefined>("walk-in");
+  const [discount, setDiscount] = useState<number>(0); // Percentage discount
   const [isInvoiceDialogOpen, setIsInvoiceDialogOpen] = useState(false);
   const [completedSaleData, setCompletedSaleData] = useState<CompletedSaleData | null>(null);
   const { toast } = useToast();
 
-  const handleSearch = () => {
+  useEffect(() => {
     if (!searchTerm.trim()) {
       setSearchResults([]);
       return;
     }
     const results = MOCK_MEDICATIONS.filter(med =>
-      med.name.toLowerCase().includes(searchTerm.toLowerCase())
+      med.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (med.category && med.category.toLowerCase().includes(searchTerm.toLowerCase()))
     ).slice(0, 10);
     setSearchResults(results);
-  };
+  }, [searchTerm]);
 
   const handleAddToCart = (medication: Medication) => {
     setCart(prevCart => {
@@ -87,10 +88,22 @@ export default function POSPage() {
     setCart(prevCart => prevCart.filter(item => item.id !== id));
   };
 
-  const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const subtotal = useMemo(() => cart.reduce((sum, item) => sum + item.price * item.quantity, 0), [cart]);
+  const discountAmount = useMemo(() => (subtotal * discount) / 100, [subtotal, discount]);
+  const taxableAmount = useMemo(() => subtotal - discountAmount, [subtotal, discountAmount]);
   const taxRate = 0.05; // 5% tax rate
-  const tax = subtotal * taxRate;
-  const total = subtotal + tax;
+  const tax = useMemo(() => taxableAmount * taxRate, [taxableAmount, taxRate]);
+  const total = useMemo(() => taxableAmount + tax, [taxableAmount, tax]);
+
+  const handleDiscountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let value = parseFloat(e.target.value);
+    if (isNaN(value) || value < 0) {
+      value = 0;
+    } else if (value > 100) {
+      value = 100;
+    }
+    setDiscount(value);
+  };
 
   const handleProceedToPayment = () => {
     if (cart.length === 0) {
@@ -110,19 +123,20 @@ export default function POSPage() {
       cart,
       customerName: customerName,
       subtotal,
+      discountApplied: discount,
+      discountAmount,
+      taxableAmount,
       tax,
       total,
-      orderId: `ORD-${Date.now().toString().slice(-6)}` // Simple unique order ID
+      orderId: `ORD-${Date.now().toString().slice(-6)}`
     };
     
     setCompletedSaleData(saleData);
     setIsInvoiceDialogOpen(true);
 
-    // Simulate sale completion: Clear cart and reset customer
     setCart([]);
-    // setSearchTerm(''); // Optionally clear search
-    // setSearchResults([]); // Optionally clear search results
-    setSelectedCustomer("walk-in"); // Reset to default customer
+    setDiscount(0);
+    setSelectedCustomer("walk-in"); 
 
     toast({ title: "Sale Processed", description: "Invoice generated successfully." });
   };
@@ -137,7 +151,6 @@ export default function POSPage() {
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column: Search & Results */}
         <div className="lg:col-span-2 space-y-6">
           <Card className="shadow-lg">
             <CardHeader>
@@ -147,13 +160,12 @@ export default function POSPage() {
               <div className="flex gap-2">
                 <Input
                   type="text"
-                  placeholder="Enter medication name..."
+                  placeholder="Enter medication name or category..."
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
-                  onKeyPress={e => e.key === 'Enter' && handleSearch()}
                   className="flex-grow"
                 />
-                <Button onClick={handleSearch}><Search className="mr-2 h-4 w-4" /> Search</Button>
+                {/* Search button removed as search is live */}
               </div>
             </CardContent>
             <CardContent>
@@ -166,7 +178,9 @@ export default function POSPage() {
                       <Image src={med.imageUrl} alt={med.name} width={40} height={40} className="rounded-sm object-cover" data-ai-hint={med.dataAiHint || "medicine product"} />
                       <div className="flex-grow">
                         <p className="font-medium text-sm">{med.name}</p>
-                        <p className="text-xs text-muted-foreground">${med.price.toFixed(2)} - Stock: {med.stock}</p>
+                        <p className="text-xs text-muted-foreground">
+                          ${med.price.toFixed(2)} {med.unit ? `(${med.unit})` : ''} - Stock: {med.stock}
+                        </p>
                       </div>
                       <Button size="sm" onClick={() => handleAddToCart(med)} disabled={med.stock === 0}>
                         <PlusCircle className="h-4 w-4" />
@@ -179,7 +193,6 @@ export default function POSPage() {
           </Card>
         </div>
 
-        {/* Right Column: Cart & Checkout */}
         <div className="lg:col-span-1 space-y-6">
           <Card className="shadow-lg sticky top-20">
             <CardHeader>
@@ -208,7 +221,7 @@ export default function POSPage() {
                     <div key={item.id} className="flex items-center gap-2 p-1.5 border rounded-md">
                       <Image src={item.imageUrl} alt={item.name} width={30} height={30} className="rounded-sm object-cover" data-ai-hint={item.dataAiHint || "medicine product"} />
                       <div className="flex-grow">
-                        <p className="font-medium text-xs">{item.name}</p>
+                        <p className="font-medium text-xs">{item.name} {item.unit ? <span className="text-muted-foreground text-xs">({item.unit})</span> : ''}</p>
                         <p className="text-xs text-muted-foreground">${item.price.toFixed(2)}</p>
                       </div>
                       <div className="flex items-center">
@@ -237,8 +250,31 @@ export default function POSPage() {
               {cart.length > 0 && (
                 <>
                   <Separator />
+                   <div className="space-y-2">
+                    <Label htmlFor="discount-input" className="flex items-center">
+                      <Percent className="mr-2 h-4 w-4 text-muted-foreground"/> Discount (%)
+                    </Label>
+                    <Input
+                      id="discount-input"
+                      type="number"
+                      value={discount}
+                      onChange={handleDiscountChange}
+                      placeholder="0"
+                      min="0"
+                      max="100"
+                      className="h-8 text-sm"
+                    />
+                  </div>
+                  <Separator />
                   <div className="space-y-1 text-sm">
                     <div className="flex justify-between"><span>Subtotal:</span><span>${subtotal.toFixed(2)}</span></div>
+                    {discount > 0 && (
+                      <div className="flex justify-between text-destructive">
+                        <span>Discount ({discount}%):</span>
+                        <span>-${discountAmount.toFixed(2)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between"><span>Taxable Amount:</span><span>${taxableAmount.toFixed(2)}</span></div>
                     <div className="flex justify-between"><span>Tax ({taxRate * 100}%):</span><span>${tax.toFixed(2)}</span></div>
                     <div className="flex justify-between font-semibold text-base"><span>Total:</span><span>${total.toFixed(2)}</span></div>
                   </div>
@@ -249,7 +285,6 @@ export default function POSPage() {
               <Button className="w-full" disabled={cart.length === 0} onClick={handleProceedToPayment}>
                 <CreditCard className="mr-2 h-4 w-4" /> Proceed to Payment
               </Button>
-              {/* The old print button is removed as printing is now handled in the dialog */}
             </CardFooter>
           </Card>
         </div>
@@ -265,3 +300,4 @@ export default function POSPage() {
   );
 }
 
+    

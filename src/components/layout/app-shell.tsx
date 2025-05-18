@@ -17,9 +17,9 @@ import {
 } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 import { 
-  Home, ShoppingCart, BrainCircuit, Users, LogIn, ScrollText, Settings, 
+  Home, ShoppingCart, BrainCircuit, Users, LogIn, ScrollText, 
   PackageSearch, Pill, BarChart3, CalendarDays, CalendarRange, ShoppingBag, 
-  Contact, Truck as SupplierIcon, Megaphone, UserCog, Mail as NewsletterIcon 
+  Contact, Truck as SupplierIcon, Megaphone, UserCog, Mail as NewsletterIcon, Settings
 } from 'lucide-react';
 import { PharmaLinkLogo } from '@/components/icons/PharmaLinkLogo';
 import React from 'react';
@@ -39,6 +39,7 @@ const navItems = [
   { href: '/admin/users', label: 'User Management', icon: Users },
   { href: '/admin/customers', label: 'Customer Management', icon: Contact },
   { href: '/admin/suppliers', label: 'Supplier Management', icon: SupplierIcon },
+  { href: '/admin/settings', label: 'Settings', icon: Settings },
   { type: 'separator', label: 'Engagement' },
   { href: '/admin/marketing', label: 'Marketing', icon: Megaphone },
   { href: '/admin/crm', label: 'CRM', icon: UserCog },
@@ -104,3 +105,5 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </SidebarProvider>
   );
 }
+
+    
