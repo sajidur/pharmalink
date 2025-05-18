@@ -11,7 +11,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MOCK_MEDICATIONS } from '@/lib/constants'; // Assuming MOCK_MEDICATIONS for search
 import type { Medication, CartItem } from '@/types';
-import { ShoppingBag, Search, PlusCircle, MinusCircle, Trash2, UserCircle, CreditCard, Printer, DollarSign } from "lucide-react";
+import { ShoppingBag, Search, PlusCircle, MinusCircle, Trash2, UserCircle, CreditCard, Printer, DollarSign, ShoppingCart } from "lucide-react";
 import Image from 'next/image';
 
 // Simplified version of CartItem for POS
