@@ -16,7 +16,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
-import { Home, ShoppingCart, BrainCircuit, Users, LogIn, ScrollText, Settings, PackageSearch, Pill, BarChart3, CalendarDays, CalendarRange } from 'lucide-react';
+import { Home, ShoppingCart, BrainCircuit, Users, LogIn, ScrollText, Settings, PackageSearch, Pill, BarChart3, CalendarDays, CalendarRange, ShoppingBag, Contact, Truck as SupplierIcon } from 'lucide-react';
 import { PharmaLinkLogo } from '@/components/icons/PharmaLinkLogo';
 import React from 'react';
 
@@ -25,13 +25,16 @@ const navItems = [
   { href: '/medication-orders', label: 'Order Medications', icon: ShoppingCart },
   { href: '/orders', label: 'Manage Orders', icon: ScrollText },
   { href: '/suggestions', label: 'AI Suggestions', icon: BrainCircuit },
-  { type: 'separator', label: 'Reports' }, // Conceptual separator, will render like a header for now
+  { type: 'separator', label: 'Reports' },
   { href: '/reports/daily', label: 'Daily Reports', icon: CalendarDays },
   { href: '/reports/monthly', label: 'Monthly Reports', icon: CalendarRange },
   { href: '/reports/sales', label: 'Sales Overview', icon: BarChart3 },
-  { type: 'separator', label: 'Admin' }, // Conceptual separator
+  { type: 'separator', label: 'Admin' },
+  { href: '/admin/pos', label: 'Point of Sale', icon: ShoppingBag },
   { href: '/admin/inventory', label: 'Inventory', icon: PackageSearch },
   { href: '/admin/users', label: 'User Management', icon: Users },
+  { href: '/admin/customers', label: 'Customer Management', icon: Contact },
+  { href: '/admin/suppliers', label: 'Supplier Management', icon: SupplierIcon },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -57,8 +60,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <span className="text-xs font-semibold text-muted-foreground uppercase group-data-[collapsible=icon]:hidden">
                       {item.label}
                     </span>
-                    {/* Optionally, add a visual separator line when not collapsed */}
-                    {/* <hr className="my-1 border-sidebar-border group-data-[collapsible=icon]:hidden" /> */}
                   </div>
                 );
               }
@@ -81,25 +82,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </SidebarMenu>
         </SidebarContent>
-        {/* Placeholder for footer items like settings or logout */}
-        {/* <SidebarFooter className="mt-auto p-2">
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <Link href="/settings" legacyBehavior passHref>
-                <SidebarMenuButton asChild tooltip={{ children: "Settings", side: "right" }}>
-                  <a><Settings /><span>Settings</span></a>
-                </SidebarMenuButton>
-              </Link>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <Link href="/login" legacyBehavior passHref>
-                 <SidebarMenuButton asChild tooltip={{ children: "Login", side: "right" }}>
-                  <a><LogIn /><span>Login</span></a>
-                </SidebarMenuButton>
-              </Link>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarFooter> */}
       </Sidebar>
       <SidebarInset>
         <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b bg-background/80 px-4 backdrop-blur-md sm:px-6 md:hidden">
@@ -114,4 +96,3 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </SidebarProvider>
   );
 }
-
