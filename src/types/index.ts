@@ -11,6 +11,8 @@ export interface Medication {
   manufacturer?: string;
   unit?: string; // e.g., 'tablets', 'ml', 'bottle'
   dataAiHint?: string;
+  reorderLevel?: number;
+  expiryDate?: string; // ISO string for date
 }
 
 export interface CartItem extends Medication {
@@ -38,6 +40,5 @@ export interface User {
   email: string;
   role: 'Customer' | 'Staff' | 'Admin';
 }
-
 
     

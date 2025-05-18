@@ -1,5 +1,8 @@
 
 import type { Medication, Order } from '@/types';
+import { addMonths, formatISO } from 'date-fns';
+
+const today = new Date();
 
 export const MOCK_MEDICATIONS: Medication[] = [
   {
@@ -14,6 +17,8 @@ export const MOCK_MEDICATIONS: Medication[] = [
     manufacturer: 'Generic Pharma',
     unit: 'box of 24',
     dataAiHint: 'pills medicine',
+    reorderLevel: 50,
+    expiryDate: formatISO(addMonths(today, 12)), // Expires in 12 months
   },
   {
     id: 'med2',
@@ -27,19 +32,23 @@ export const MOCK_MEDICATIONS: Medication[] = [
     manufacturer: 'MediCore',
     unit: 'bottle of 30',
     dataAiHint: 'capsules antibiotic',
+    reorderLevel: 25,
+    expiryDate: formatISO(addMonths(today, 6)), // Expires in 6 months
   },
   {
     id: 'med3',
     name: 'Ibuprofen 200mg Liquid',
     price: 8.75,
     description: 'Anti-inflammatory drug for pain, fever, and swelling. Suitable for children.',
-    stock: 90,
+    stock: 10, // Low stock for testing reorder level
     imageUrl: 'https://placehold.co/300x200.png',
     category: 'Pain Relief',
     dosageForm: 'Liquid',
     manufacturer: 'HealthWell',
     unit: '100ml bottle',
     dataAiHint: 'syrup bottle',
+    reorderLevel: 20,
+    expiryDate: formatISO(addMonths(today, 2)), // Nearing expiry
   },
   {
     id: 'med4',
@@ -53,6 +62,8 @@ export const MOCK_MEDICATIONS: Medication[] = [
     manufacturer: 'NutriLife',
     unit: 'tube of 20',
     dataAiHint: 'vitamin tablets',
+    reorderLevel: 70,
+    expiryDate: formatISO(addMonths(today, -1)), // Expired
   },
   {
     id: 'med5',
@@ -66,6 +77,8 @@ export const MOCK_MEDICATIONS: Medication[] = [
     manufacturer: 'AllerFree',
     unit: 'pack of 10',
     dataAiHint: 'allergy pills',
+    reorderLevel: 40,
+    expiryDate: formatISO(addMonths(today, 24)), // Expires in 24 months
   },
 ];
 

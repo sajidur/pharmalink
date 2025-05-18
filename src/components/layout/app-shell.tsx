@@ -13,13 +13,12 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
   SidebarInset,
-  useSidebar,
 } from '@/components/ui/sidebar';
-import { Button } from '@/components/ui/button';
 import { 
-  Home, ShoppingCart, BrainCircuit, Users, LogIn, ScrollText, 
+  Home, ShoppingCart, BrainCircuit, Users, LogIn, ScrollText, Settings,
   PackageSearch, Pill, BarChart3, CalendarDays, CalendarRange, ShoppingBag, 
-  Contact, Truck as SupplierIcon, Megaphone, UserCog, Mail as NewsletterIcon, Settings
+  Contact, Truck as SupplierIcon, Megaphone, UserCog, Mail as NewsletterIcon,
+  LayoutDashboard, Coins, FileText, Receipt // Added LayoutDashboard, Coins, FileText, Receipt
 } from 'lucide-react';
 import { PharmaLinkLogo } from '@/components/icons/PharmaLinkLogo';
 import React from 'react';
@@ -29,17 +28,27 @@ const navItems = [
   { href: '/medication-orders', label: 'Order Medications', icon: ShoppingCart },
   { href: '/orders', label: 'Manage Orders', icon: ScrollText },
   { href: '/suggestions', label: 'AI Suggestions', icon: BrainCircuit },
+  
   { type: 'separator', label: 'Reports' },
   { href: '/reports/daily', label: 'Daily Reports', icon: CalendarDays },
   { href: '/reports/monthly', label: 'Monthly Reports', icon: CalendarRange },
   { href: '/reports/sales', label: 'Sales Overview', icon: BarChart3 },
+  
   { type: 'separator', label: 'Admin' },
+  { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/admin/pos', label: 'Point of Sale', icon: ShoppingBag },
   { href: '/admin/inventory', label: 'Inventory', icon: PackageSearch },
+  { href: '/admin/purchases', label: 'Purchases', icon: Pill }, // Pill icon for Purchases
   { href: '/admin/users', label: 'User Management', icon: Users },
   { href: '/admin/customers', label: 'Customer Management', icon: Contact },
   { href: '/admin/suppliers', label: 'Supplier Management', icon: SupplierIcon },
   { href: '/admin/settings', label: 'Settings', icon: Settings },
+
+  { type: 'separator', label: 'Financials' },
+  { href: '/admin/financials/accounts-receivable', label: 'Accounts Receivable', icon: Coins },
+  { href: '/admin/financials/accounts-payable', label: 'Accounts Payable', icon: FileText },
+  { href: '/admin/financials/expenses', label: 'Expense Management', icon: Receipt },
+  
   { type: 'separator', label: 'Engagement' },
   { href: '/admin/marketing', label: 'Marketing', icon: Megaphone },
   { href: '/admin/crm', label: 'CRM', icon: UserCog },
@@ -77,7 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link href={item.href!} legacyBehavior passHref>
                     <SidebarMenuButton
                       asChild
-                      isActive={pathname === item.href}
+                      isActive={pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href! + '/'))}
                       tooltip={{ children: item.label, side: 'right' }}
                     >
                       <a>
@@ -105,5 +114,4 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </SidebarProvider>
   );
 }
-
     
