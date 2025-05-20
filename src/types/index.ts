@@ -41,4 +41,22 @@ export interface User {
   role: 'Customer' | 'Staff' | 'Admin';
 }
 
+export interface ChatMessage {
+  id: string;
+  sender: 'user' | 'owner' | 'system'; // 'user' for customer, 'owner' for shop admin
+  text: string;
+  timestamp: string; // ISO string
+  userId?: string; // To identify the customer
+  userName?: string;
+}
+
+export interface ChatConversation {
+  id: string;
+  customerId: string;
+  customerName: string;
+  lastMessageSnippet: string;
+  lastMessageTimestamp: string;
+  unreadMessages: number;
+  avatarUrl?: string; // Optional: for customer avatar
+}
     

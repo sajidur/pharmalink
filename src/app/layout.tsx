@@ -1,8 +1,10 @@
+
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { AppShell } from '@/components/layout/app-shell';
+import { ChatWidget } from '@/components/layout/chat-widget'; // Added ChatWidget import
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -30,6 +32,7 @@ export default function RootLayout({
         <AppShell>
           {children}
         </AppShell>
+        <ChatWidget /> {/* Added ChatWidget */}
         <Toaster />
       </body>
     </html>
