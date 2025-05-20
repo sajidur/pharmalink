@@ -1,5 +1,6 @@
 
-import type { Medication, Order } from '@/types';
+
+import type { Medication, Order, CompletedSaleData } from '@/types';
 import { addMonths, formatISO } from 'date-fns';
 
 const today = new Date();
@@ -19,6 +20,8 @@ export const MOCK_MEDICATIONS: Medication[] = [
     dataAiHint: 'pills medicine',
     reorderLevel: 50,
     expiryDate: formatISO(addMonths(today, 12)), // Expires in 12 months
+    supplier: 'PharmaSupply Co.',
+    lastRestocked: formatISO(new Date(today.setDate(today.getDate() - 10))),
   },
   {
     id: 'med2',
@@ -34,6 +37,8 @@ export const MOCK_MEDICATIONS: Medication[] = [
     dataAiHint: 'capsules antibiotic',
     reorderLevel: 25,
     expiryDate: formatISO(addMonths(today, 6)), // Expires in 6 months
+    supplier: 'MediSource Inc.',
+    lastRestocked: formatISO(new Date(today.setDate(today.getDate() - 5))),
   },
   {
     id: 'med3',
@@ -49,6 +54,8 @@ export const MOCK_MEDICATIONS: Medication[] = [
     dataAiHint: 'syrup bottle',
     reorderLevel: 20,
     expiryDate: formatISO(addMonths(today, 2)), // Nearing expiry
+    supplier: 'PharmaSupply Co.',
+    lastRestocked: formatISO(new Date(today.setDate(today.getDate() - 20))),
   },
   {
     id: 'med4',
@@ -64,6 +71,8 @@ export const MOCK_MEDICATIONS: Medication[] = [
     dataAiHint: 'vitamin tablets',
     reorderLevel: 70,
     expiryDate: formatISO(addMonths(today, -1)), // Expired
+    supplier: 'NutriLife Ltd.',
+    lastRestocked: formatISO(new Date(today.setDate(today.getDate() - 1))),
   },
   {
     id: 'med5',
@@ -79,6 +88,8 @@ export const MOCK_MEDICATIONS: Medication[] = [
     dataAiHint: 'allergy pills',
     reorderLevel: 40,
     expiryDate: formatISO(addMonths(today, 24)), // Expires in 24 months
+    supplier: 'MediSource Inc.',
+    lastRestocked: formatISO(new Date(today.setDate(today.getDate() - 30))),
   },
 ];
 
@@ -118,4 +129,6 @@ export const MOCK_ORDERS: Order[] = [
   },
 ];
 
+// Array to store completed sales from POS for the Sales Invoices page
+export let MOCK_COMPLETED_SALES: CompletedSaleData[] = [];
     

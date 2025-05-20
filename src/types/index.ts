@@ -1,4 +1,5 @@
 
+
 export interface Medication {
   id: string;
   name: string;
@@ -13,15 +14,43 @@ export interface Medication {
   dataAiHint?: string;
   reorderLevel?: number;
   expiryDate?: string; // ISO string for date
+  supplier?: string; // Added for inventory item
+  lastRestocked?: string; // Added for inventory item
 }
 
 export interface CartItem extends Medication {
   quantity: number;
 }
 
-// POSCartItem can be the same as CartItem if no specific differences are needed for POS context
-// If POSCartItem has specific fields, define it here. For now, assuming it's like CartItem.
-// export interface POSCartItem extends CartItem {}
+// Moved from pos/invoice-dialog.tsx
+export interface POSCartItem {
+  id: string;
+  name: string;
+  price: number;
+  quantity: number;
+  stock: number; // stock available at time of adding to cart, not current global stock
+  imageUrl: string;
+  unit?: string;
+  dataAiHint?: string;
+  // Add other relevant Medication fields if needed for invoice display
+  category?: string;
+  dosageForm?: string;
+  manufacturer?: string;
+}
+
+// Moved from pos/page.tsx
+export interface CompletedSaleData {
+  cart: POSCartItem[];
+  customerName?: string;
+  subtotal: number;
+  discountApplied: number; // Percentage
+  discountAmount: number;
+  taxableAmount: number;
+  tax: number;
+  total: number;
+  orderId: string;
+  saleDate: string; // ISO string for when the sale was completed
+}
 
 
 export interface Order {

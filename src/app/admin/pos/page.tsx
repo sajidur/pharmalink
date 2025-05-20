@@ -9,28 +9,12 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MOCK_MEDICATIONS } from '@/lib/constants';
-import type { Medication } from '@/types';
+import { MOCK_MEDICATIONS, MOCK_COMPLETED_SALES } from '@/lib/constants';
+import type { Medication, POSCartItem, CompletedSaleData } from '@/types';
 import { ShoppingCart, Search, PlusCircle, MinusCircle, Trash2, UserCircle, CreditCard, Percent, Receipt } from "lucide-react";
 import Image from 'next/image';
 import { InvoiceDialog } from '@/components/pos/invoice-dialog';
 import { useToast } from '@/hooks/use-toast';
-
-export interface POSCartItem extends Medication {
-  quantity: number;
-}
-
-interface CompletedSaleData {
-  cart: POSCartItem[];
-  customerName?: string;
-  subtotal: number;
-  discountApplied: number; // Percentage
-  discountAmount: number;
-  taxableAmount: number;
-  tax: number;
-  total: number;
-  orderId: string;
-}
 
 export default function POSPage() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -47,10 +31,10 @@ export default function POSPage() {
       const results = MOCK_MEDICATIONS.filter(med =>
         med.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         (med.category && med.category.toLowerCase().includes(searchTerm.toLowerCase()))
-      ).slice(0, 10); // Keep slicing for active search to keep list manageable
+      ).slice(0, 10); 
       setSearchResults(results);
     } else {
-      setSearchResults(MOCK_MEDICATIONS); // If search term is cleared, show all items
+      setSearchResults(MOCK_MEDICATIONS); 
     }
   }, [searchTerm]);
 
@@ -67,7 +51,21 @@ export default function POSPage() {
           return prevCart;
         }
       }
-      return [...prevCart, { ...medication, quantity: 1 }];
+      // When adding to cart, create a POSCartItem with relevant Medication fields
+      const cartItem: POSCartItem = {
+        id: medication.id,
+        name: medication.name,
+        price: medication.price,
+        quantity: 1,
+        stock: medication.stock, // Capture stock at time of adding
+        imageUrl: medication.imageUrl,
+        unit: medication.unit,
+        dataAiHint: medication.dataAiHint,
+        category: medication.category,
+        dosageForm: medication.dosageForm,
+        manufacturer: medication.manufacturer,
+      };
+      return [...prevCart, cartItem];
     });
   };
 
@@ -120,7 +118,7 @@ export default function POSPage() {
     const customerName = selectedCustomer ? MOCK_CUSTOMERS_NAMES[selectedCustomer] : "Walk-in Customer";
     
     const saleData: CompletedSaleData = {
-      cart,
+      cart, // cart items are already POSCartItem
       customerName: customerName,
       subtotal,
       discountApplied: discount,
@@ -128,16 +126,22 @@ export default function POSPage() {
       taxableAmount,
       tax,
       total,
-      orderId: `ORD-${Date.now().toString().slice(-6)}`
+      orderId: `INV-${Date.now().toString().slice(-6)}`,
+      saleDate: new Date().toISOString(),
     };
     
+    MOCK_COMPLETED_SALES.push(saleData); // Store the completed sale
     setCompletedSaleData(saleData);
     setIsInvoiceDialogOpen(true);
+
+    // TODO: Update global medication stock based on items sold
+    // This is a complex part if MOCK_MEDICATIONS is used elsewhere and expected to be live.
+    // For now, POSCartItem.stock represents stock at time of adding to cart.
 
     setCart([]);
     setDiscount(0);
     setSelectedCustomer("walk-in"); 
-    setSearchTerm(''); // Clear search term after sale
+    setSearchTerm(''); 
 
     toast({ title: "Sale Processed", description: "Invoice generated successfully." });
   };
@@ -172,7 +176,7 @@ export default function POSPage() {
               <Label>Available Items ({searchResults.length})</Label>
               <ScrollArea className="h-96 border rounded-md mt-2">
                 {searchResults.length === 0 && searchTerm.trim() && <p className="p-4 text-muted-foreground text-center">No medications found for &quot;{searchTerm}&quot;.</p>}
-                {searchResults.length === 0 && !searchTerm.trim() && <p className="p-4 text-muted-foreground text-center">No medications available.</p>}
+                {searchResults.length === 0 && !searchTerm.trim() && <p className="p-4 text-muted-foreground text-center">No medications available. Type to search.</p>}
                 <div className="p-2 space-y-2">
                   {searchResults.map(med => (
                     <Card key={med.id} className="flex items-center p-2 gap-3">
@@ -300,5 +304,3 @@ export default function POSPage() {
     </div>
   );
 }
-
-    

@@ -18,7 +18,7 @@ import {
   Home, ShoppingCart, BrainCircuit, Users, LogIn, ScrollText, Settings,
   PackageSearch, Pill, BarChart3, CalendarDays, CalendarRange, ShoppingBag, 
   Contact, Truck as SupplierIcon, Megaphone, UserCog, Mail as NewsletterIcon,
-  LayoutDashboard, Coins, FileText, Receipt, BookUser, MessagesSquare // Added MessagesSquare
+  LayoutDashboard, Coins, FileText, Receipt, BookUser, MessagesSquare, FileArchive
 } from 'lucide-react';
 import { PharmaLinkLogo } from '@/components/icons/PharmaLinkLogo';
 import React from 'react';
@@ -37,9 +37,10 @@ const navItems = [
   { type: 'separator', label: 'Admin' },
   { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/admin/pos', label: 'Point of Sale', icon: ShoppingBag },
+  { href: '/admin/sales-invoices', label: 'Sales Invoices', icon: FileArchive },
   { href: '/admin/inventory', label: 'Inventory', icon: PackageSearch },
   { href: '/admin/purchases', label: 'Purchases', icon: Pill }, 
-  { href: '/admin/chat', label: 'Customer Chat', icon: MessagesSquare }, // Added Chat
+  { href: '/admin/chat', label: 'Customer Chat', icon: MessagesSquare }, 
   { href: '/admin/users', label: 'User Management', icon: Users },
   { href: '/admin/customers', label: 'Customer Management', icon: Contact },
   { href: '/admin/suppliers', label: 'Supplier Management', icon: SupplierIcon },
