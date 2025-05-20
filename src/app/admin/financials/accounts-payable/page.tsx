@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,13 +9,14 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
-import { DollarSign, Truck, Search, MoreHorizontal, FileSpreadsheet, PlusCircle, Edit2, BadgeCheck, CalendarClock } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { DollarSign, Truck, Search, MoreHorizontal, FileSpreadsheet, PlusCircle, Edit3, BadgeCheck, CalendarClock, Trash2 } from "lucide-react"; // Changed Edit2 to Edit3
 import { useForm, type SubmitHandler, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { format } from 'date-fns';
+import { format, parseISO, isValid } from 'date-fns';
 
 type PayableStatus = 'Pending' | 'Paid' | 'Overdue';
 const PAYABLE_STATUSES: PayableStatus[] = ['Pending', 'Paid', 'Overdue'];
@@ -31,8 +32,7 @@ interface Payable {
 
 const MOCK_SUPPLIER_NAMES_AP = ['PharmaSupply Co.', 'MediSource Inc.', 'NutriLife Ltd.', 'General Meds', 'Wellness Supplies'];
 
-
-const MOCK_PAYABLES: Payable[] = [
+const MOCK_PAYABLES_INITIAL: Payable[] = [
   { id: 'AP001', supplierName: 'PharmaSupply Co.', invoiceId: 'PSINV789', dueDate: '2024-08-10', amountDue: 1250.00, status: 'Pending' },
   { id: 'AP002', supplierName: 'MediSource Inc.', invoiceId: 'MSINV456', dueDate: '2024-07-28', amountDue: 875.50, status: 'Paid' },
   { id: 'AP003', supplierName: 'NutriLife Ltd.', invoiceId: 'NLINV123', dueDate: '2024-07-01', amountDue: 300.75, status: 'Overdue' },
@@ -48,40 +48,81 @@ const payableSchema = z.object({
 
 type PayableFormData = z.infer<typeof payableSchema>;
 
-
 export default function AccountsPayablePage() {
   const [searchTerm, setSearchTerm] = useState('');
-  const [payables, setPayables] = useState<Payable[]>(MOCK_PAYABLES);
-  const [isAddBillDialogOpen, setIsAddBillDialogOpen] = useState(false);
+  const [payables, setPayables] = useState<Payable[]>(MOCK_PAYABLES_INITIAL);
+  
+  const [isBillFormOpen, setIsBillFormOpen] = useState(false);
+  const [editingBill, setEditingBill] = useState<Payable | null>(null);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [billToDelete, setBillToDelete] = useState<Payable | null>(null);
 
-  const { register, handleSubmit, reset, control, formState: { errors } } = useForm<PayableFormData>({
+  const { control, handleSubmit, register, reset, formState: { errors }, setValue } = useForm<PayableFormData>({
     resolver: zodResolver(payableSchema),
-    defaultValues: {
-        supplierName: '',
-        invoiceId: '',
-        dueDate: new Date(),
-        amountDue: 0,
-        status: 'Pending',
-    }
+    defaultValues: { supplierName: '', invoiceId: '', dueDate: new Date(), amountDue: 0, status: 'Pending' }
   });
+
+  useEffect(() => {
+    if (editingBill) {
+      setValue("supplierName", editingBill.supplierName);
+      setValue("invoiceId", editingBill.invoiceId);
+      setValue("dueDate", parseISO(editingBill.dueDate));
+      setValue("amountDue", editingBill.amountDue);
+      setValue("status", editingBill.status);
+    } else {
+      reset({ supplierName: '', invoiceId: '', dueDate: new Date(), amountDue: 0, status: 'Pending' });
+    }
+  }, [editingBill, setValue, reset]);
 
   const filteredPayables = payables.filter(ap =>
     ap.supplierName.toLowerCase().includes(searchTerm.toLowerCase()) ||
     ap.invoiceId.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const handleAddBill: SubmitHandler<PayableFormData> = (data) => {
-    const newBill: Payable = {
-      id: `AP${String(payables.length + 1).padStart(3, '0')}`,
-      supplierName: data.supplierName,
-      invoiceId: data.invoiceId,
-      dueDate: format(data.dueDate, 'yyyy-MM-dd'),
-      amountDue: data.amountDue,
-      status: data.status,
-    };
-    setPayables(prev => [...prev, newBill]);
+  const handleOpenFormDialog = (bill: Payable | null = null) => {
+    setEditingBill(bill);
+    setIsBillFormOpen(true);
+  };
+
+  const handleCloseFormDialog = () => {
+    setIsBillFormOpen(false);
+    setEditingBill(null);
     reset();
-    setIsAddBillDialogOpen(false);
+  };
+
+  const handleFormSubmit: SubmitHandler<PayableFormData> = (data) => {
+    const billData = {
+      ...data,
+      dueDate: format(data.dueDate, 'yyyy-MM-dd'),
+    };
+
+    if (editingBill) {
+      setPayables(prev => prev.map(b => b.id === editingBill.id ? { ...editingBill, ...billData } : b));
+    } else {
+      const newBill: Payable = {
+        id: `AP${String(Date.now()).slice(-4)}`,
+        ...billData,
+      };
+      setPayables(prev => [...prev, newBill]);
+    }
+    handleCloseFormDialog();
+  };
+
+  const handleOpenDeleteConfirm = (bill: Payable) => {
+    setBillToDelete(bill);
+    setIsDeleteConfirmOpen(true);
+  };
+
+  const handleDeleteBill = () => {
+    if (billToDelete) {
+      setPayables(prev => prev.filter(b => b.id !== billToDelete.id));
+      setIsDeleteConfirmOpen(false);
+      setBillToDelete(null);
+    }
+  };
+
+  const handleMarkAsPaid = (billId: string) => {
+    setPayables(prev => prev.map(b => b.id === billId ? { ...b, status: 'Paid'} : b));
   };
 
   return (
@@ -93,98 +134,85 @@ export default function AccountsPayablePage() {
           </h1>
           <p className="text-muted-foreground">Track and manage payments to suppliers.</p>
         </div>
-         <Dialog open={isAddBillDialogOpen} onOpenChange={(isOpen) => {
-            setIsAddBillDialogOpen(isOpen);
-            if (!isOpen) reset();
-         }}>
-          <DialogTrigger asChild>
-            <Button className="mt-4 sm:mt-0">
-                <PlusCircle className="mr-2 h-4 w-4" /> Add Supplier Bill
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Add Supplier Bill</DialogTitle>
-              <DialogDescription>
-                Record a new bill or invoice received from a supplier.
-              </DialogDescription>
-            </DialogHeader>
-            <form onSubmit={handleSubmit(handleAddBill)}>
-              <div className="grid gap-4 py-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="ap_supplierName">Supplier Name</Label>
-                  <Controller
-                    name="supplierName"
-                    control={control}
-                    render={({ field }) => (
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                            <SelectTrigger id="ap_supplierName">
-                                <SelectValue placeholder="Select a supplier" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {MOCK_SUPPLIER_NAMES_AP.map(sup => (
-                                <SelectItem key={sup} value={sup}>{sup}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    )}
-                  />
-                  {errors.supplierName && <p className="text-destructive text-xs">{errors.supplierName.message}</p>}
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="ap_invoiceId">Invoice ID</Label>
-                  <Input id="ap_invoiceId" {...register("invoiceId")} />
-                  {errors.invoiceId && <p className="text-destructive text-xs">{errors.invoiceId.message}</p>}
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="ap_dueDate">Due Date</Label>
-                   <Controller
-                    name="dueDate"
-                    control={control}
-                    render={({ field }) => <DatePicker date={field.value} onDateChange={field.onChange} />}
-                  />
-                  {errors.dueDate && <p className="text-destructive text-xs">{errors.dueDate.message}</p>}
-                </div>
-                
-                <div className="space-y-1.5">
-                  <Label htmlFor="ap_amountDue">Amount Due ($)</Label>
-                  <Input id="ap_amountDue" type="number" step="0.01" {...register("amountDue")} />
-                  {errors.amountDue && <p className="text-destructive text-xs">{errors.amountDue.message}</p>}
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="ap_status">Status</Label>
-                  <Controller
-                    name="status"
-                    control={control}
-                    render={({ field }) => (
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                            <SelectTrigger id="ap_status">
-                                <SelectValue placeholder="Select status" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {PAYABLE_STATUSES.map(stat => (
-                                <SelectItem key={stat} value={stat}>{stat}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    )}
-                  />
-                  {errors.status && <p className="text-destructive text-xs">{errors.status.message}</p>}
-                </div>
-              </div>
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button type="button" variant="outline">Cancel</Button>
-                </DialogClose>
-                <Button type="submit">Add Bill</Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+         <Button className="mt-4 sm:mt-0" onClick={() => handleOpenFormDialog()}>
+            <PlusCircle className="mr-2 h-4 w-4" /> Add Supplier Bill
+        </Button>
       </header>
+
+      <Dialog open={isBillFormOpen} onOpenChange={(isOpen) => {
+        if(!isOpen) handleCloseFormDialog(); else setIsBillFormOpen(true);
+      }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{editingBill ? "Edit Supplier Bill" : "Add Supplier Bill"}</DialogTitle>
+            <DialogDescription>
+              {editingBill ? "Update the details of this bill." : "Record a new bill or invoice received from a supplier."}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmit(handleFormSubmit)}>
+            <div className="grid gap-4 py-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="ap_supplierName">Supplier Name</Label>
+                <Controller name="supplierName" control={control} render={({ field }) => (
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <SelectTrigger id="ap_supplierName"><SelectValue placeholder="Select a supplier" /></SelectTrigger>
+                    <SelectContent>
+                      {MOCK_SUPPLIER_NAMES_AP.map(sup => (<SelectItem key={sup} value={sup}>{sup}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                )} />
+                {errors.supplierName && <p className="text-destructive text-xs">{errors.supplierName.message}</p>}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ap_invoiceId">Invoice ID</Label>
+                <Input id="ap_invoiceId" {...register("invoiceId")} />
+                {errors.invoiceId && <p className="text-destructive text-xs">{errors.invoiceId.message}</p>}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ap_dueDate">Due Date</Label>
+                 <Controller name="dueDate" control={control} render={({ field }) => <DatePicker date={field.value} onDateChange={field.onChange} />} />
+                {errors.dueDate && <p className="text-destructive text-xs">{errors.dueDate.message}</p>}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ap_amountDue">Amount Due ($)</Label>
+                <Input id="ap_amountDue" type="number" step="0.01" {...register("amountDue")} />
+                {errors.amountDue && <p className="text-destructive text-xs">{errors.amountDue.message}</p>}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ap_status">Status</Label>
+                <Controller name="status" control={control} render={({ field }) => (
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <SelectTrigger id="ap_status"><SelectValue placeholder="Select status" /></SelectTrigger>
+                    <SelectContent>
+                      {PAYABLE_STATUSES.map(stat => (<SelectItem key={stat} value={stat}>{stat}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                )} />
+                {errors.status && <p className="text-destructive text-xs">{errors.status.message}</p>}
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={handleCloseFormDialog}>Cancel</Button>
+              <Button type="submit">{editingBill ? "Save Changes" : "Add Bill"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={isDeleteConfirmOpen} onOpenChange={setIsDeleteConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the bill with Invoice ID: &quot;{billToDelete?.invoiceId}&quot; from supplier &quot;{billToDelete?.supplierName}&quot;.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setBillToDelete(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteBill} className="bg-destructive hover:bg-destructive/90">Delete Bill</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <div className="grid gap-6 md:grid-cols-3 mb-6">
         <Card className="shadow-lg">
@@ -218,7 +246,12 @@ export default function AccountsPayablePage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-green-700">$
-                {payables.filter(p => p.status === 'Paid' && new Date(p.dueDate).getMonth() === new Date().getMonth() && new Date(p.dueDate).getFullYear() === new Date().getFullYear() ).reduce((sum, p) => sum + p.amountDue, 0).toFixed(2)}
+                {payables.filter(p => {
+                    if (p.status !== 'Paid' || !isValid(parseISO(p.dueDate))) return false;
+                    const paidDate = parseISO(p.dueDate); // Assuming payment date is dueDate for 'Paid' status
+                    const today = new Date();
+                    return paidDate.getMonth() === today.getMonth() && paidDate.getFullYear() === today.getFullYear();
+                }).reduce((sum, p) => sum + p.amountDue, 0).toFixed(2)}
             </div>
             <p className="text-xs text-muted-foreground">Current month payments.</p>
           </CardContent>
@@ -259,7 +292,7 @@ export default function AccountsPayablePage() {
                   <TableCell className="font-medium">{ap.id}</TableCell>
                   <TableCell>{ap.supplierName}</TableCell>
                   <TableCell>{ap.invoiceId}</TableCell>
-                  <TableCell>{format(new Date(ap.dueDate + 'T00:00:00'), 'PP')}</TableCell>
+                  <TableCell>{isValid(parseISO(ap.dueDate)) ? format(parseISO(ap.dueDate), 'PP') : ap.dueDate}</TableCell>
                   <TableCell className="text-right">${ap.amountDue.toFixed(2)}</TableCell>
                   <TableCell>
                      <span className={`px-2 py-1 text-xs rounded-full font-medium
@@ -279,12 +312,14 @@ export default function AccountsPayablePage() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuItem><FileSpreadsheet className="mr-2 h-4 w-4"/> View Bill Details</DropdownMenuItem>
-                        <DropdownMenuItem><Edit2 className="mr-2 h-4 w-4"/>Edit Bill</DropdownMenuItem>
-                        {ap.status !== 'Paid' && <DropdownMenuItem><BadgeCheck className="mr-2 h-4 w-4"/>Mark as Paid</DropdownMenuItem>}
-                         {ap.status === 'Pending' && <DropdownMenuItem><CalendarClock className="mr-2 h-4 w-4"/>Schedule Payment</DropdownMenuItem>}
+                        <DropdownMenuItem onClick={() => alert(`Viewing bill details for ${ap.invoiceId}`)}><FileSpreadsheet className="mr-2 h-4 w-4"/> View Bill Details</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleOpenFormDialog(ap)}><Edit3 className="mr-2 h-4 w-4"/>Edit Bill</DropdownMenuItem>
+                        {ap.status !== 'Paid' && <DropdownMenuItem onClick={() => handleMarkAsPaid(ap.id)}><BadgeCheck className="mr-2 h-4 w-4"/>Mark as Paid</DropdownMenuItem>}
+                         {ap.status === 'Pending' && <DropdownMenuItem onClick={() => alert(`Scheduling payment for ${ap.invoiceId}`)}><CalendarClock className="mr-2 h-4 w-4"/>Schedule Payment</DropdownMenuItem>}
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem className="text-destructive">Delete Bill</DropdownMenuItem>
+                        <DropdownMenuItem className="text-destructive hover:!bg-destructive/10" onClick={() => handleOpenDeleteConfirm(ap)}>
+                            <Trash2 className="mr-2 h-4 w-4" /> Delete Bill
+                        </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>

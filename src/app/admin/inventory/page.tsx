@@ -8,17 +8,19 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { PackageSearch, MoreHorizontal, PlusCircle, Search, Filter, AlertTriangle, Info, CheckCircle } from "lucide-react";
+import { PackageSearch, MoreHorizontal, PlusCircle, Search, Filter, AlertTriangle, Info, CheckCircle, Edit3, Trash2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { DatePicker } from "@/components/ui/date-picker";
-import { format, parseISO, differenceInDays, isBefore } from 'date-fns';
+import { format, parseISO, differenceInDays, isBefore, isValid } from 'date-fns';
+import { MOCK_MEDICATIONS } from '@/lib/constants'; // Assuming MOCK_MEDICATIONS has expiryDate and reorderLevel
 
-// Mock medication data type for inventory (updated for reorderLevel and expiryDate)
+// InventoryItem type matches Medication type structure from constants for consistency
 interface InventoryItem {
   id: string;
   name: string;
@@ -26,17 +28,15 @@ interface InventoryItem {
   stock: number;
   price: number;
   supplier: string;
-  lastRestocked: string;
+  lastRestocked: string; // Should be ISO string
   reorderLevel?: number;
   expiryDate?: string; // ISO string
+  imageUrl: string; // Added from Medication type
+  dataAiHint?: string; // Added from Medication type
+  unit?: string; // Added from Medication type
+  dosageForm?: string; // Added from Medication type
+  manufacturer?: string; // Added from Medication type
 }
-
-const MOCK_INVENTORY: InventoryItem[] = [
-  { id: 'MED001', name: 'Paracetamol 500mg', category: 'Pain Relief', stock: 150, price: 5.99, supplier: 'PharmaSupply Co.', lastRestocked: '2024-07-15', reorderLevel: 50, expiryDate: format(new Date(2025, 6, 1), 'yyyy-MM-dd') },
-  { id: 'MED002', name: 'Amoxicillin 250mg', category: 'Antibiotics', stock: 75, price: 12.50, supplier: 'MediSource Inc.', lastRestocked: '2024-07-10', reorderLevel: 25, expiryDate: format(new Date(2025, 0, 1), 'yyyy-MM-dd') },
-  { id: 'MED003', name: 'Vitamin C 1000mg', category: 'Vitamins', stock: 15, price: 9.99, supplier: 'NutriLife Ltd.', lastRestocked: '2024-07-20', reorderLevel: 20, expiryDate: format(new Date(2024, 8, 15), 'yyyy-MM-dd') }, // Nearing expiry, low stock
-  { id: 'MED004', name: 'Ibuprofen 200mg', category: 'Pain Relief', stock: 0, price: 8.75, supplier: 'PharmaSupply Co.', lastRestocked: '2024-06-01', reorderLevel: 30, expiryDate: format(new Date(2024, 5, 1), 'yyyy-MM-dd') }, // Expired, out of stock
-];
 
 const MOCK_SUPPLIER_NAMES = ['PharmaSupply Co.', 'MediSource Inc.', 'NutriLife Ltd.', 'General Meds', 'Wellness Supplies'];
 
@@ -49,6 +49,8 @@ const inventoryItemSchema = z.object({
   supplier: z.string().min(2, "Please select a supplier"),
   reorderLevel: z.coerce.number().min(0, "Reorder level cannot be negative").optional(),
   expiryDate: z.date().optional(),
+  unit: z.string().optional(),
+  // imageUrl and dataAiHint are typically not part of an add/edit form directly for simplicity here
 }).refine(data => {
   if (data.category === 'add_new_category' && (!data.newCategoryName || data.newCategoryName.trim().length < 2)) {
     return false;
@@ -61,17 +63,20 @@ const inventoryItemSchema = z.object({
 
 type InventoryItemFormData = z.infer<typeof inventoryItemSchema>;
 
-const EXPIRY_WARNING_DAYS = 30; // Warn if expiring within 30 days
+const EXPIRY_WARNING_DAYS = 30;
 
 export default function InventoryManagementPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCategory, setFilterCategory] = useState('all');
-  const [inventory, setInventory] = useState<InventoryItem[]>(MOCK_INVENTORY);
-  const [isAddItemDialogOpen, setIsAddItemDialogOpen] = useState(false);
+  const [inventory, setInventory] = useState<InventoryItem[]>(MOCK_MEDICATIONS.map(med => ({...med, lastRestocked: formatISO(new Date()) }))); // Adapt MOCK_MEDICATIONS
   
-  const initialCategories = ['all', ...new Set(MOCK_INVENTORY.map(item => item.category).filter(Boolean).sort())];
+  const [isItemFormOpen, setIsItemFormOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [itemToDelete, setItemToDelete] = useState<InventoryItem | null>(null);
+  
+  const initialCategories = ['all', ...new Set(inventory.map(item => item.category).filter(Boolean).sort())];
   const [availableCategories, setAvailableCategories] = useState<string[]>(initialCategories);
-  
   const [isAddingNewCategory, setIsAddingNewCategory] = useState(false);
 
   const form = useForm<InventoryItemFormData>({
@@ -85,62 +90,122 @@ export default function InventoryManagementPage() {
       supplier: '',
       reorderLevel: 0,
       expiryDate: undefined,
+      unit: '',
     },
   });
   
   const watchCategory = form.watch("category");
 
   useEffect(() => {
+    setAvailableCategories(['all', ...new Set(inventory.map(item => item.category).filter(Boolean).sort())]);
+  }, [inventory]);
+
+  useEffect(() => {
+    if (editingItem) {
+      form.reset({
+        name: editingItem.name,
+        category: editingItem.category,
+        stock: editingItem.stock,
+        price: editingItem.price,
+        supplier: editingItem.supplier,
+        reorderLevel: editingItem.reorderLevel,
+        expiryDate: editingItem.expiryDate ? parseISO(editingItem.expiryDate) : undefined,
+        unit: editingItem.unit,
+        newCategoryName: '', // Reset new category name
+      });
+       // Ensure the selected category is available in the dropdown for editing
+      if (!availableCategories.includes(editingItem.category)) {
+        setAvailableCategories(prev => Array.from(new Set([...prev, editingItem.category])).sort());
+      }
+      setIsAddingNewCategory(false); // Ensure new category input is hidden when editing
+    } else {
+      form.reset();
+    }
+  }, [editingItem, form, availableCategories]);
+
+  useEffect(() => {
     if (watchCategory === 'add_new_category') {
       setIsAddingNewCategory(true);
     } else {
       setIsAddingNewCategory(false);
-      form.setValue('newCategoryName', ''); 
+      if(!editingItem || watchCategory !== editingItem.category) { // Only clear if not editing or category changed
+         form.setValue('newCategoryName', ''); 
+      }
     }
-  }, [watchCategory, form]);
+  }, [watchCategory, form, editingItem]);
 
 
   const filteredInventory = inventory.filter(item =>
     item.name.toLowerCase().includes(searchTerm.toLowerCase()) &&
     (filterCategory === 'all' || item.category === filterCategory)
   );
+  
+  const handleOpenFormDialog = (item: InventoryItem | null = null) => {
+    setEditingItem(item);
+    setIsItemFormOpen(true);
+  };
 
-  const handleAddItem: SubmitHandler<InventoryItemFormData> = (data) => {
+  const handleCloseFormDialog = () => {
+    setIsItemFormOpen(false);
+    setEditingItem(null);
+    form.reset();
+    setIsAddingNewCategory(false);
+  };
+
+  const handleFormSubmit: SubmitHandler<InventoryItemFormData> = (data) => {
     let finalItemCategory = data.category;
 
     if (data.category === 'add_new_category' && data.newCategoryName) {
       finalItemCategory = data.newCategoryName.trim();
       if (!availableCategories.includes(finalItemCategory)) {
-        setAvailableCategories(prev => {
-          const updatedCategories = Array.from(new Set([...prev, finalItemCategory]));
-          const allExists = updatedCategories.includes('all');
-          let sorted = updatedCategories.filter(c => c !== 'all').sort();
-          return allExists ? ['all', ...sorted] : sorted;
-        });
+         setAvailableCategories(prev => Array.from(new Set([...prev.filter(c=>c !== 'all'), finalItemCategory])).sort());
       }
     }
 
-    const newItem: InventoryItem = {
-      id: `MED${String(inventory.length + 1).padStart(3, '0')}`,
+    const itemData: Omit<InventoryItem, 'id' | 'lastRestocked' | 'imageUrl' | 'dataAiHint' | 'dosageForm' | 'manufacturer'> = {
       name: data.name,
       category: finalItemCategory,
       stock: data.stock,
       price: data.price,
       supplier: data.supplier,
-      lastRestocked: new Date().toISOString().split('T')[0],
       reorderLevel: data.reorderLevel,
-      expiryDate: data.expiryDate ? format(data.expiryDate, 'yyyy-MM-dd') : undefined,
+      expiryDate: data.expiryDate ? formatISO(data.expiryDate) : undefined,
+      unit: data.unit,
     };
-    setInventory(prev => [...prev, newItem]);
-    
-    form.reset();
-    setIsAddingNewCategory(false);
-    setIsAddItemDialogOpen(false);
+
+    if (editingItem) {
+      setInventory(prev => prev.map(i => i.id === editingItem.id ? { ...editingItem, ...itemData } : i));
+    } else {
+      const newItem: InventoryItem = {
+        ...itemData,
+        id: `MED${String(Date.now()).slice(-4)}`,
+        lastRestocked: formatISO(new Date()),
+        imageUrl: 'https://placehold.co/300x200.png', // Default placeholder
+        dataAiHint: 'medicine product', // Default hint
+        // Dosage form & manufacturer could be added to the form if needed
+      };
+      setInventory(prev => [...prev, newItem]);
+    }
+    handleCloseFormDialog();
+  };
+  
+  const handleOpenDeleteConfirm = (item: InventoryItem) => {
+    setItemToDelete(item);
+    setIsDeleteConfirmOpen(true);
+  };
+
+  const handleDeleteItem = () => {
+    if (itemToDelete) {
+      setInventory(prev => prev.filter(i => i.id !== itemToDelete.id));
+      setIsDeleteConfirmOpen(false);
+      setItemToDelete(null);
+    }
   };
 
   const getExpiryStatus = (expiryDateString?: string) => {
     if (!expiryDateString) return { text: 'N/A', color: 'text-muted-foreground', Icon: Info };
     const expiry = parseISO(expiryDateString);
+    if (!isValid(expiry)) return { text: 'Invalid Date', color: 'text-destructive', Icon: AlertTriangle };
     const today = new Date();
     const daysUntilExpiry = differenceInDays(expiry, today);
 
@@ -158,183 +223,180 @@ export default function InventoryManagementPage() {
           </h1>
           <p className="text-muted-foreground">Manage medication stock, reorder levels, and expiry dates.</p>
         </div>
-        <Dialog open={isAddItemDialogOpen} onOpenChange={(isOpen) => {
-          setIsAddItemDialogOpen(isOpen);
-          if (!isOpen) {
-            form.reset();
-            setIsAddingNewCategory(false);
-          }
-        }}>
-          <DialogTrigger asChild>
-            <Button className="mt-4 sm:mt-0">
-              <PlusCircle className="mr-2 h-4 w-4" /> Add New Item
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Add New Inventory Item</DialogTitle>
-              <DialogDescription>
-                Fill in the details below to add a new item to the inventory.
-              </DialogDescription>
-            </DialogHeader>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(handleAddItem)} className="space-y-4 mt-4 max-h-[70vh] overflow-y-auto p-1">
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem className="grid grid-cols-4 items-start gap-x-4">
-                      <FormLabel className="text-right col-span-1 pt-2">Name</FormLabel>
-                      <div className="col-span-3">
-                        <FormControl>
-                          <Input placeholder="Medication name" {...field} />
-                        </FormControl>
-                        <FormMessage className="mt-1 text-xs" />
-                      </div>
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="category"
-                  render={({ field }) => (
-                    <FormItem className="grid grid-cols-4 items-start gap-x-4">
-                      <FormLabel className="text-right col-span-1 pt-2">Category</FormLabel>
-                      <div className="col-span-3">
-                        <Select
-                          onValueChange={(value) => {
-                            field.onChange(value);
-                          }}
-                          defaultValue={field.value}
-                        >
-                          <FormControl>
-                            <SelectTrigger><SelectValue placeholder="Select a category" /></SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {availableCategories.filter(cat => cat !== 'all').map(cat => (
-                              <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                            ))}
-                            <SelectItem value="add_new_category">Add New Category...</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage className="mt-1 text-xs" />
-                      </div>
-                    </FormItem>
-                  )}
-                />
-
-                {isAddingNewCategory && (
-                  <FormField
-                    control={form.control}
-                    name="newCategoryName"
-                    render={({ field }) => (
-                      <FormItem className="grid grid-cols-4 items-start gap-x-4">
-                        <FormLabel className="text-right col-span-1 pt-2">New Category</FormLabel>
-                        <div className="col-span-3">
-                          <FormControl>
-                            <Input placeholder="Enter new category name" {...field} />
-                          </FormControl>
-                          <FormMessage className="mt-1 text-xs" />
-                        </div>
-                      </FormItem>
-                    )}
-                  />
-                )}
-
-                <FormField
-                  control={form.control}
-                  name="stock"
-                  render={({ field }) => (
-                     <FormItem className="grid grid-cols-4 items-start gap-x-4">
-                      <FormLabel className="text-right col-span-1 pt-2">Stock</FormLabel>
-                      <div className="col-span-3">
-                        <FormControl>
-                          <Input type="number" placeholder="0" {...field} />
-                        </FormControl>
-                        <FormMessage className="mt-1 text-xs" />
-                      </div>
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="reorderLevel"
-                  render={({ field }) => (
-                     <FormItem className="grid grid-cols-4 items-start gap-x-4">
-                      <FormLabel className="text-right col-span-1 pt-2">Reorder Level</FormLabel>
-                      <div className="col-span-3">
-                        <FormControl>
-                          <Input type="number" placeholder="0" {...field} />
-                        </FormControl>
-                        <FormMessage className="mt-1 text-xs" />
-                      </div>
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="price"
-                  render={({ field }) => (
-                     <FormItem className="grid grid-cols-4 items-start gap-x-4">
-                      <FormLabel className="text-right col-span-1 pt-2">Price</FormLabel>
-                      <div className="col-span-3">
-                        <FormControl>
-                          <Input type="number" step="0.01" placeholder="0.00" {...field} />
-                        </FormControl>
-                        <FormMessage className="mt-1 text-xs" />
-                      </div>
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="supplier"
-                  render={({ field }) => (
-                    <FormItem className="grid grid-cols-4 items-start gap-x-4">
-                      <FormLabel className="text-right col-span-1 pt-2">Supplier</FormLabel>
-                       <div className="col-span-3">
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl>
-                            <SelectTrigger><SelectValue placeholder="Select a supplier" /></SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {MOCK_SUPPLIER_NAMES.map(sup => (
-                              <SelectItem key={sup} value={sup}>{sup}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage className="mt-1 text-xs" />
-                      </div>
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="expiryDate"
-                  render={({ field }) => (
-                     <FormItem className="grid grid-cols-4 items-start gap-x-4">
-                      <FormLabel className="text-right col-span-1 pt-2">Expiry Date</FormLabel>
-                      <div className="col-span-3">
-                        <FormControl>
-                           <DatePicker date={field.value} onDateChange={field.onChange} />
-                        </FormControl>
-                        <FormMessage className="mt-1 text-xs" />
-                      </div>
-                    </FormItem>
-                  )}
-                />
-                <DialogFooter className="pt-4">
-                  <DialogClose asChild>
-                    <Button type="button" variant="outline">Cancel</Button>
-                  </DialogClose>
-                  <Button type="submit">Add Item</Button>
-                </DialogFooter>
-              </form>
-            </Form>
-          </DialogContent>
-        </Dialog>
+        <Button className="mt-4 sm:mt-0" onClick={() => handleOpenFormDialog()}>
+          <PlusCircle className="mr-2 h-4 w-4" /> Add New Item
+        </Button>
       </header>
+
+      <Dialog open={isItemFormOpen} onOpenChange={(isOpen) => {
+        if (!isOpen) handleCloseFormDialog(); else setIsItemFormOpen(true);
+      }}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editingItem ? "Edit Inventory Item" : "Add New Inventory Item"}</DialogTitle>
+            <DialogDescription>
+              Fill in the details below.
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-4 mt-4 max-h-[70vh] overflow-y-auto p-1">
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem className="grid grid-cols-4 items-start gap-x-4">
+                    <FormLabel className="text-right col-span-1 pt-2">Name</FormLabel>
+                    <div className="col-span-3">
+                      <FormControl><Input placeholder="Medication name" {...field} /></FormControl>
+                      <FormMessage className="mt-1 text-xs" />
+                    </div>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="category"
+                render={({ field }) => (
+                  <FormItem className="grid grid-cols-4 items-start gap-x-4">
+                    <FormLabel className="text-right col-span-1 pt-2">Category</FormLabel>
+                    <div className="col-span-3">
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl><SelectTrigger><SelectValue placeholder="Select a category" /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          {availableCategories.filter(cat => cat !== 'all').map(cat => (
+                            <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                          ))}
+                          <SelectItem value="add_new_category">Add New Category...</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage className="mt-1 text-xs" />
+                    </div>
+                  </FormItem>
+                )}
+              />
+              {isAddingNewCategory && (
+                <FormField
+                  control={form.control}
+                  name="newCategoryName"
+                  render={({ field }) => (
+                    <FormItem className="grid grid-cols-4 items-start gap-x-4">
+                      <FormLabel className="text-right col-span-1 pt-2">New Category</FormLabel>
+                      <div className="col-span-3">
+                        <FormControl><Input placeholder="Enter new category name" {...field} /></FormControl>
+                        <FormMessage className="mt-1 text-xs" />
+                      </div>
+                    </FormItem>
+                  )}
+                />
+              )}
+              <FormField
+                control={form.control}
+                name="stock"
+                render={({ field }) => (
+                   <FormItem className="grid grid-cols-4 items-start gap-x-4">
+                    <FormLabel className="text-right col-span-1 pt-2">Stock</FormLabel>
+                    <div className="col-span-3">
+                      <FormControl><Input type="number" placeholder="0" {...field} /></FormControl>
+                      <FormMessage className="mt-1 text-xs" />
+                    </div>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="reorderLevel"
+                render={({ field }) => (
+                   <FormItem className="grid grid-cols-4 items-start gap-x-4">
+                    <FormLabel className="text-right col-span-1 pt-2">Reorder Level</FormLabel>
+                    <div className="col-span-3">
+                      <FormControl><Input type="number" placeholder="0" {...field} /></FormControl>
+                      <FormMessage className="mt-1 text-xs" />
+                    </div>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="price"
+                render={({ field }) => (
+                   <FormItem className="grid grid-cols-4 items-start gap-x-4">
+                    <FormLabel className="text-right col-span-1 pt-2">Price ($)</FormLabel>
+                    <div className="col-span-3">
+                      <FormControl><Input type="number" step="0.01" placeholder="0.00" {...field} /></FormControl>
+                      <FormMessage className="mt-1 text-xs" />
+                    </div>
+                  </FormItem>
+                )}
+              />
+               <FormField
+                control={form.control}
+                name="unit"
+                render={({ field }) => (
+                  <FormItem className="grid grid-cols-4 items-start gap-x-4">
+                    <FormLabel className="text-right col-span-1 pt-2">Unit</FormLabel>
+                    <div className="col-span-3">
+                      <FormControl><Input placeholder="e.g., box of 24, 100ml bottle" {...field} /></FormControl>
+                      <FormMessage className="mt-1 text-xs" />
+                    </div>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="supplier"
+                render={({ field }) => (
+                  <FormItem className="grid grid-cols-4 items-start gap-x-4">
+                    <FormLabel className="text-right col-span-1 pt-2">Supplier</FormLabel>
+                     <div className="col-span-3">
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl><SelectTrigger><SelectValue placeholder="Select a supplier" /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          {MOCK_SUPPLIER_NAMES.map(sup => (
+                            <SelectItem key={sup} value={sup}>{sup}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage className="mt-1 text-xs" />
+                    </div>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="expiryDate"
+                render={({ field }) => (
+                   <FormItem className="grid grid-cols-4 items-start gap-x-4">
+                    <FormLabel className="text-right col-span-1 pt-2">Expiry Date</FormLabel>
+                    <div className="col-span-3">
+                      <FormControl><DatePicker date={field.value} onDateChange={field.onChange} /></FormControl>
+                      <FormMessage className="mt-1 text-xs" />
+                    </div>
+                  </FormItem>
+                )}
+              />
+              <DialogFooter className="pt-4">
+                <Button type="button" variant="outline" onClick={handleCloseFormDialog}>Cancel</Button>
+                <Button type="submit">{editingItem ? "Save Changes" : "Add Item"}</Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={isDeleteConfirmOpen} onOpenChange={setIsDeleteConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the item &quot;{itemToDelete?.name}&quot;.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setItemToDelete(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteItem} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Card className="shadow-xl">
         <CardHeader>
@@ -395,7 +457,7 @@ export default function InventoryManagementPage() {
                 return (
                 <TableRow key={item.id} className={`${expiryStatus.color === 'text-destructive' ? 'bg-destructive/10' : expiryStatus.color === 'text-yellow-600' ? 'bg-yellow-500/10' : ''}`}>
                   <TableCell className="font-medium">{item.id}</TableCell>
-                  <TableCell>{item.name}</TableCell>
+                  <TableCell>{item.name} {item.unit && <span className="text-xs text-muted-foreground">({item.unit})</span>}</TableCell>
                   <TableCell><Badge variant="secondary">{item.category}</Badge></TableCell>
                   <TableCell className={`text-right font-semibold ${stockClass}`}>
                     {item.stock}
@@ -409,7 +471,7 @@ export default function InventoryManagementPage() {
                     <expiryStatus.Icon className={`mr-1.5 h-4 w-4 ${expiryStatus.color === 'text-foreground' ? 'text-muted-foreground': '' }`} />
                     {expiryStatus.text}
                   </TableCell>
-                  <TableCell>{item.lastRestocked}</TableCell>
+                  <TableCell>{item.lastRestocked ? format(parseISO(item.lastRestocked), 'PP') : 'N/A'}</TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -420,11 +482,15 @@ export default function InventoryManagementPage() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuItem>View Details</DropdownMenuItem>
-                        <DropdownMenuItem>Edit Item</DropdownMenuItem>
-                        <DropdownMenuItem>Adjust Stock</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => alert(`Viewing details for ${item.name}`)}>View Details</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleOpenFormDialog(item)}>
+                          <Edit3 className="mr-2 h-4 w-4" /> Edit Item
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => alert('Adjust stock functionality to be implemented.')}>Adjust Stock</DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem className="text-destructive">Delete Item</DropdownMenuItem>
+                        <DropdownMenuItem className="text-destructive hover:!bg-destructive/10" onClick={() => handleOpenDeleteConfirm(item)}>
+                          <Trash2 className="mr-2 h-4 w-4" /> Delete Item
+                        </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
@@ -444,3 +510,4 @@ export default function InventoryManagementPage() {
   );
 }
 
+    

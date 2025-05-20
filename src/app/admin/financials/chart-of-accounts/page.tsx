@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,12 +9,15 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
-import { BookUser, MoreHorizontal, PlusCircle, Search, Edit2 } from "lucide-react";
-import { useForm, type SubmitHandler } from 'react-hook-form';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { BookUser, MoreHorizontal, PlusCircle, Search, Edit3, Trash2 } from "lucide-react"; // Changed Edit2 to Edit3
+import { useForm, type SubmitHandler, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from '@/components/ui/badge';
+import { Textarea } from '@/components/ui/textarea';
+
 
 // Account types
 const ACCOUNT_TYPES = ['Asset', 'Liability', 'Equity', 'Income', 'Expense'] as const;
@@ -28,7 +31,7 @@ interface Account {
   status: 'Active' | 'Inactive';
 }
 
-const MOCK_ACCOUNTS: Account[] = [
+const MOCK_ACCOUNTS_INITIAL: Account[] = [
   { id: 'ACC001', name: 'Cash on Hand', type: 'Asset', description: 'Physical cash available in the pharmacy', status: 'Active' },
   { id: 'ACC002', name: 'Bank Account - Checking', type: 'Asset', description: 'Primary checking account for operations', status: 'Active' },
   { id: 'ACC003', name: 'Inventory - Medications', type: 'Asset', description: 'Value of medications in stock', status: 'Active' },
@@ -42,41 +45,91 @@ const MOCK_ACCOUNTS: Account[] = [
 const accountSchema = z.object({
   name: z.string().min(3, "Account name must be at least 3 characters"),
   type: z.enum(ACCOUNT_TYPES, { errorMap: () => ({ message: "Please select a valid account type" }) }),
-  description: z.string().optional(),
+  description: z.string().max(200, "Description cannot exceed 200 characters").optional(),
 });
 
 type AccountFormData = z.infer<typeof accountSchema>;
 
 export default function ChartOfAccountsPage() {
   const [searchTerm, setSearchTerm] = useState('');
-  const [accounts, setAccounts] = useState<Account[]>(MOCK_ACCOUNTS);
-  const [isAddAccountDialogOpen, setIsAddAccountDialogOpen] = useState(false);
+  const [accounts, setAccounts] = useState<Account[]>(MOCK_ACCOUNTS_INITIAL);
+  const [isAccountFormOpen, setIsAccountFormOpen] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
 
-  const { register, handleSubmit, reset, control, formState: { errors } } = useForm<AccountFormData>({
+  const { register, handleSubmit, reset, control, formState: { errors }, setValue } = useForm<AccountFormData>({
     resolver: zodResolver(accountSchema),
     defaultValues: {
-        name: '',
-        description: '',
+      name: '',
+      description: '',
+      type: 'Asset', // Default type
     }
   });
+
+  useEffect(() => {
+    if (editingAccount) {
+      setValue("name", editingAccount.name);
+      setValue("type", editingAccount.type);
+      setValue("description", editingAccount.description || '');
+    } else {
+      reset({ name: '', description: '', type: 'Asset' });
+    }
+  }, [editingAccount, setValue, reset]);
 
   const filteredAccounts = accounts.filter(account =>
     account.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     account.type.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const handleAddAccount: SubmitHandler<AccountFormData> = (data) => {
-    const newAccount: Account = {
-      id: `ACC${String(accounts.length + 101).padStart(3, '0')}`, // ensure unique enough IDs
-      name: data.name,
-      type: data.type,
-      description: data.description,
-      status: 'Active',
-    };
-    setAccounts(prev => [...prev, newAccount]);
-    reset();
-    setIsAddAccountDialogOpen(false);
+  const handleOpenFormDialog = (account: Account | null = null) => {
+    setEditingAccount(account);
+    setIsAccountFormOpen(true);
   };
+
+  const handleCloseFormDialog = () => {
+    setIsAccountFormOpen(false);
+    setEditingAccount(null);
+    reset();
+  };
+
+  const handleFormSubmit: SubmitHandler<AccountFormData> = (data) => {
+    if (editingAccount) {
+      setAccounts(prev => prev.map(acc => acc.id === editingAccount.id ? { ...editingAccount, ...data } : acc));
+    } else {
+      const newAccount: Account = {
+        id: `ACC${String(Date.now()).slice(-4)}`,
+        name: data.name,
+        type: data.type,
+        description: data.description,
+        status: 'Active',
+      };
+      setAccounts(prev => [...prev, newAccount]);
+    }
+    handleCloseFormDialog();
+  };
+  
+  const handleOpenDeleteConfirm = (account: Account) => {
+    setAccountToDelete(account);
+    setIsDeleteConfirmOpen(true);
+  };
+
+  const handleDeleteAccount = () => {
+    if (accountToDelete) {
+      setAccounts(prev => prev.filter(acc => acc.id !== accountToDelete.id));
+      setIsDeleteConfirmOpen(false);
+      setAccountToDelete(null);
+    }
+  };
+  
+  const handleToggleStatus = (accountId: string) => {
+    setAccounts(prevAccounts =>
+      prevAccounts.map(acc =>
+        acc.id === accountId ? { ...acc, status: acc.status === 'Active' ? 'Inactive' : 'Active' } : acc
+      )
+    );
+  };
+
 
   return (
     <div className="container mx-auto">
@@ -87,60 +140,75 @@ export default function ChartOfAccountsPage() {
           </h1>
           <p className="text-muted-foreground">Manage your business's financial accounts structure.</p>
         </div>
-        <Dialog open={isAddAccountDialogOpen} onOpenChange={setIsAddAccountDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="mt-4 sm:mt-0">
-              <PlusCircle className="mr-2 h-4 w-4" /> Add New Account
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-[480px]">
-            <DialogHeader>
-              <DialogTitle>Add New Account</DialogTitle>
-              <DialogDescription>
-                Define a new account for your financial records.
-              </DialogDescription>
-            </DialogHeader>
-            <form onSubmit={handleSubmit(handleAddAccount)}>
-              <div className="grid gap-4 py-4">
-                <div className="grid grid-cols-4 items-center gap-4">
-                  <Label htmlFor="acc_name" className="text-right">Name</Label>
-                  <Input id="acc_name" {...register("name")} className="col-span-3" />
-                  {errors.name && <p className="col-span-4 text-destructive text-xs text-right">{errors.name.message}</p>}
-                </div>
-                
-                <div className="grid grid-cols-4 items-center gap-4">
-                   <Label htmlFor="acc_type" className="text-right">Type</Label>
-                    <div className="col-span-3">
-                        <Select onValueChange={(value) => reset({ ...control._formValues, type: value as AccountType })} defaultValue={control._formValues.type} >
-                            <SelectTrigger id="acc_type">
-                                <SelectValue placeholder="Select account type" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {ACCOUNT_TYPES.map(type => (
-                                <SelectItem key={type} value={type}>{type}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                         {errors.type && <p className="text-destructive text-xs text-right mt-1">{errors.type.message}</p>}
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-4 items-center gap-4">
-                  <Label htmlFor="acc_description" className="text-right">Description</Label>
-                  <Input id="acc_description" {...register("description")} className="col-span-3" />
-                  {errors.description && <p className="col-span-4 text-destructive text-xs text-right">{errors.description.message}</p>}
-                </div>
-              </div>
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button type="button" variant="outline">Cancel</Button>
-                </DialogClose>
-                <Button type="submit">Add Account</Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+        <Button className="mt-4 sm:mt-0" onClick={() => handleOpenFormDialog()}>
+          <PlusCircle className="mr-2 h-4 w-4" /> Add New Account
+        </Button>
       </header>
+
+      <Dialog open={isAccountFormOpen} onOpenChange={(isOpen) => {
+        if(!isOpen) handleCloseFormDialog(); else setIsAccountFormOpen(true);
+      }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{editingAccount ? "Edit Account" : "Add New Account"}</DialogTitle>
+            <DialogDescription>
+              {editingAccount ? "Update account details." : "Define a new account for your financial records."}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmit(handleFormSubmit)}>
+            <div className="grid gap-4 py-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="acc_name">Account Name</Label>
+                <Input id="acc_name" {...register("name")} />
+                {errors.name && <p className="text-destructive text-xs">{errors.name.message}</p>}
+              </div>
+              
+              <div className="space-y-1.5">
+                 <Label htmlFor="acc_type">Account Type</Label>
+                  <Controller
+                    name="type"
+                    control={control}
+                    render={({ field }) => (
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <SelectTrigger id="acc_type"><SelectValue placeholder="Select account type" /></SelectTrigger>
+                        <SelectContent>
+                          {ACCOUNT_TYPES.map(type => (<SelectItem key={type} value={type}>{type}</SelectItem>))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  {errors.type && <p className="text-destructive text-xs">{errors.type.message}</p>}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="acc_description">Description (Optional)</Label>
+                <Textarea id="acc_description" {...register("description")} placeholder="Briefly describe this account." />
+                {errors.description && <p className="text-destructive text-xs">{errors.description.message}</p>}
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={handleCloseFormDialog}>Cancel</Button>
+              <Button type="submit">{editingAccount ? "Save Changes" : "Add Account"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={isDeleteConfirmOpen} onOpenChange={setIsDeleteConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the account &quot;{accountToDelete?.name}&quot;.
+              Ensure no transactions are linked to this account before deleting.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setAccountToDelete(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteAccount} className="bg-destructive hover:bg-destructive/90">Delete Account</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Card className="shadow-xl">
         <CardHeader>
@@ -175,7 +243,7 @@ export default function ChartOfAccountsPage() {
                   <TableCell className="font-medium">{account.id}</TableCell>
                   <TableCell>{account.name}</TableCell>
                   <TableCell><Badge variant="secondary">{account.type}</Badge></TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{account.description || 'N/A'}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground max-w-xs truncate" title={account.description}>{account.description || 'N/A'}</TableCell>
                   <TableCell>
                      <Badge variant={account.status === 'Active' ? 'outline' : 'destructive'} className={account.status === 'Active' ? 'border-green-500 text-green-700' : ''}>
                       {account.status}
@@ -191,12 +259,16 @@ export default function ChartOfAccountsPage() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuItem><Edit2 className="mr-2 h-4 w-4"/> Edit Account</DropdownMenuItem>
-                        <DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleOpenFormDialog(account)}>
+                          <Edit3 className="mr-2 h-4 w-4"/> Edit Account
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleToggleStatus(account.id)}>
                             {account.status === 'Active' ? 'Mark as Inactive' : 'Mark as Active'}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem className="text-destructive">Delete Account</DropdownMenuItem>
+                        <DropdownMenuItem className="text-destructive hover:!bg-destructive/10" onClick={() => handleOpenDeleteConfirm(account)}>
+                          <Trash2 className="mr-2 h-4 w-4"/> Delete Account
+                        </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
