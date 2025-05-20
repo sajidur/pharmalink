@@ -1,14 +1,15 @@
 
 "use client";
 
-import React from 'react';
+import React, { useRef } from 'react'; // Added useRef
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Button } from '@/components/ui/button';
-import { Landmark, Download } from "lucide-react"; // Using Landmark for Balance Sheet
+import { Landmark, Download } from "lucide-react";
 
 export default function BalanceSheetPage() {
   const [date, setDate] = React.useState<Date | undefined>(new Date());
+  const balanceSheetContentRef = useRef<HTMLDivElement>(null); // Ref for the content to print
 
   // Mock data
   const assets = [
@@ -30,6 +31,58 @@ export default function BalanceSheetPage() {
   const totalEquity = equity.reduce((sum, item) => sum + item.amount, 0);
   const totalLiabilitiesAndEquity = totalLiabilities + totalEquity;
 
+  const handlePrint = () => {
+    const contentNode = balanceSheetContentRef.current;
+    if (contentNode) {
+      const printWindow = window.open('', '_blank', 'height=800,width=1000');
+      if (printWindow) {
+        printWindow.document.write('<html><head><title>PharmaLink - Balance Sheet</title>');
+        
+        const styles = `
+          <style>
+            body { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif; margin: 20px; color: #0f172a; }
+            .print-container { width: 100%; max-width: 800px; margin: auto; }
+            h1, h2, h3, h4 { color: #20799D; } /* Primary color for headings */
+            h1 { font-size: 1.5rem; margin-bottom: 1rem; }
+            h3 { font-size: 1.25rem; margin-bottom: 0.5rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.25rem;}
+            ul { list-style: none; padding: 0; margin:0; }
+            li { display: flex; justify-content: space-between; padding: 0.5rem 0.25rem; border-bottom: 1px solid #f1f5f9; }
+            li:last-child { border-bottom: none; }
+            .font-bold { font-weight: 700; }
+            .text-lg { font-size: 1.125rem; }
+            .text-xl { font-size: 1.25rem; }
+            .bg-muted\\/50 { background-color: #f8fafc; }
+            .rounded-md { border-radius: 0.375rem; }
+            .p-2 { padding: 0.5rem; }
+            .mt-4 { margin-top: 1rem; }
+            .pt-4 { padding-top: 1rem; }
+            .border-t-2 { border-top-width: 2px; border-color: #e2e8f0; }
+            .text-primary { color: #20799D; }
+            .bg-primary\\/10 { background-color: rgba(32, 121, 157, 0.1); }
+            .text-destructive { color: #ef4444; }
+            .text-green-600 { color: #16a34a; }
+            .text-center { text-align: center; }
+            @media print {
+              body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+              button, .no-print { display: none !important; }
+              @page { margin: 15mm; size: a4; }
+            }
+          </style>
+        `;
+        printWindow.document.write(styles);
+        printWindow.document.write('</head><body><div class="print-container">');
+        printWindow.document.write(contentNode.innerHTML);
+        printWindow.document.write('</div></body></html>');
+        printWindow.document.close();
+        
+        setTimeout(() => {
+          printWindow.focus();
+          printWindow.print();
+        }, 250);
+      }
+    }
+  };
+
   return (
     <div className="container mx-auto">
       <header className="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center">
@@ -41,11 +94,11 @@ export default function BalanceSheetPage() {
         </div>
          <div className="mt-4 sm:mt-0 flex items-center gap-2">
             <DatePicker date={date} onDateChange={setDate} />
-            <Button variant="outline"><Download className="mr-2 h-4 w-4"/> Export</Button>
+            <Button variant="outline" onClick={handlePrint}><Download className="mr-2 h-4 w-4"/> Export/Print</Button>
         </div>
       </header>
 
-      <Card className="shadow-xl">
+      <Card className="shadow-xl" ref={balanceSheetContentRef}> {/* Added ref here */}
         <CardHeader>
           <CardTitle>Balance Sheet as of {date ? date.toLocaleDateString() : 'N/A'}</CardTitle>
           <CardDescription>Assets = Liabilities + Equity</CardDescription>
