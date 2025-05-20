@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { PackageSearch, MoreHorizontal, PlusCircle, Search, Filter, AlertTriangle, Info, CheckCircle, Edit3, Trash2, MinusSquare, PlusSquare } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { useForm, type SubmitHandler, Controller } from 'react-hook-form';
+import { useForm, type SubmitHandler } from 'react-hook-form'; // Removed Controller as it's implicitly used by FormField
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { DatePicker } from "@/components/ui/date-picker";
@@ -47,7 +47,7 @@ const inventoryItemSchema = z.object({
   newCategoryName: z.string().optional(),
   stock: z.coerce.number().min(0, "Stock cannot be negative").default(0),
   price: z.coerce.number().positive("Price must be a positive number").default(0.01),
-  supplier: z.string().min(2, "Please select a supplier"),
+  supplier: z.string().min(1, "Please select a supplier"), // Changed min from 2 to 1 for consistency
   reorderLevel: z.coerce.number().min(0, "Reorder level cannot be negative").optional(),
   expiryDate: z.date().optional(),
   unit: z.string().optional(),
@@ -141,14 +141,18 @@ export default function InventoryManagementPage() {
         name: editingItem.name, category: editingItem.category, stock: editingItem.stock,
         price: editingItem.price, supplier: editingItem.supplier, reorderLevel: editingItem.reorderLevel,
         expiryDate: editingItem.expiryDate && isValid(parseISO(editingItem.expiryDate)) ? parseISO(editingItem.expiryDate) : undefined,
-        unit: editingItem.unit, newCategoryName: '',
+        unit: editingItem.unit || '',
+        newCategoryName: '',
       });
       if (!availableCategories.includes(editingItem.category)) {
         setAvailableCategories(prev => Array.from(new Set([...prev, editingItem.category])).sort());
       }
       setIsAddingNewCategory(false);
     } else {
-      itemForm.reset();
+      itemForm.reset({
+        name: '', category: '', newCategoryName: '', stock: 0, price: 0.01,
+        supplier: '', reorderLevel: 0, expiryDate: undefined, unit: '',
+      });
     }
   }, [editingItem, itemForm, availableCategories]);
 
@@ -194,7 +198,7 @@ export default function InventoryManagementPage() {
       name: data.name, category: finalItemCategory, stock: data.stock, price: data.price,
       supplier: data.supplier, reorderLevel: data.reorderLevel,
       expiryDate: data.expiryDate ? formatISO(data.expiryDate) : undefined,
-      unit: data.unit,
+      unit: data.unit || undefined,
     };
 
     if (editingItem) {
@@ -253,29 +257,30 @@ export default function InventoryManagementPage() {
   const handleStockAdjustmentSubmit: SubmitHandler<StockAdjustmentFormData> = (data) => {
     if (!itemToAdjustStock) return;
 
+    let newStockValue = itemToAdjustStock.stock;
     setInventory(prevInventory => prevInventory.map(item => {
       if (item.id === itemToAdjustStock.id) {
-        let newStock = item.stock;
+        let currentItemStock = item.stock;
         if (data.adjustmentType === 'in') {
-          newStock += data.quantity;
-        } else { // 'out'
-          newStock -= data.quantity;
-          if (newStock < 0) {
+          currentItemStock += data.quantity;
+        } else { 
+          currentItemStock -= data.quantity;
+          if (currentItemStock < 0) {
             toast({ title: "Adjustment Error", description: "Stock cannot go below zero.", variant: "destructive" });
-            return item; // Return original item if adjustment is invalid
+            currentItemStock = 0; // Corrected to set to 0 instead of returning original item
           }
         }
-        return { ...item, stock: newStock, lastRestocked: formatISO(new Date()) };
+        newStockValue = currentItemStock; // Capture the new stock value for the toast
+        return { ...item, stock: currentItemStock, lastRestocked: formatISO(new Date()) };
       }
       return item;
     }));
-    toast({ title: "Stock Adjusted", description: `Stock for ${itemToAdjustStock.name} updated. New stock: ${itemToAdjustStock.stock + (data.adjustmentType === 'in' ? data.quantity : -data.quantity)}`});
+    toast({ title: "Stock Adjusted", description: `Stock for ${itemToAdjustStock.name} updated. New stock: ${newStockValue}`});
     handleCloseStockAdjustmentDialog();
   };
   
   const currentAdjustmentReasons = watchAdjustmentType === 'in' ? STOCK_IN_REASONS : STOCK_OUT_REASONS;
   const showSupplierField = watchAdjustmentReason === 'from_supplier' || watchAdjustmentReason === 'to_supplier';
-
 
   return (
     <div className="container mx-auto">
@@ -538,7 +543,9 @@ export default function InventoryManagementPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>ID</TableHead><TableHead>Name</TableHead><TableHead>Category</TableHead>
+                <TableHead>ID</TableHead><TableHead>Name</TableHead>
+                <TableHead>Unit</TableHead>
+                <TableHead>Category</TableHead>
                 <TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Reorder Lvl</TableHead>
                 <TableHead className="text-right">Price</TableHead><TableHead>Supplier</TableHead>
                 <TableHead>Expiry Date</TableHead><TableHead>Last Restocked</TableHead>
@@ -556,7 +563,8 @@ export default function InventoryManagementPage() {
                 return (
                 <TableRow key={item.id} className={`${expiryStatus.color === 'text-destructive' ? 'bg-destructive/10' : expiryStatus.color === 'text-orange-600' ? 'bg-orange-500/10' : ''}`}>
                   <TableCell className="font-medium">{item.id}</TableCell>
-                  <TableCell>{item.name} {item.unit && <span className="text-xs text-muted-foreground">({item.unit})</span>}</TableCell>
+                  <TableCell>{item.name}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{item.unit || 'N/A'}</TableCell>
                   <TableCell><Badge variant="secondary">{item.category}</Badge></TableCell>
                   <TableCell className={`text-right font-semibold ${stockClass}`}>
                     {item.stock}
@@ -588,7 +596,7 @@ export default function InventoryManagementPage() {
                   </TableCell>
                 </TableRow>
               )}) : (
-                 <TableRow><TableCell colSpan={10} className="h-24 text-center">No inventory items found.</TableCell></TableRow>
+                 <TableRow><TableCell colSpan={11} className="h-24 text-center">No inventory items found.</TableCell></TableRow>
               )}
             </TableBody>
           </Table>
