@@ -13,12 +13,12 @@ import { Badge } from "@/components/ui/badge";
 import { PackageSearch, MoreHorizontal, PlusCircle, Search, Filter, AlertTriangle, Info, CheckCircle, Edit3, Trash2, MinusSquare, PlusSquare } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { useForm, type SubmitHandler } from 'react-hook-form'; // Removed Controller as it's implicitly used by FormField
+import { useForm, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { DatePicker } from "@/components/ui/date-picker";
 import { format, parseISO, differenceInDays, isBefore, isValid, formatISO } from 'date-fns';
-import { MOCK_MEDICATIONS } from '@/lib/constants';
+import { MOCK_MEDICATIONS, MOCK_SUPPLIER_NAMES } from '@/lib/constants';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 
@@ -39,7 +39,6 @@ interface InventoryItem {
   manufacturer?: string;
 }
 
-const MOCK_SUPPLIER_NAMES = ['PharmaSupply Co.', 'MediSource Inc.', 'NutriLife Ltd.', 'General Meds', 'Wellness Supplies'];
 
 const inventoryItemSchema = z.object({
   name: z.string().min(3, "Name must be at least 3 characters"),
@@ -47,7 +46,7 @@ const inventoryItemSchema = z.object({
   newCategoryName: z.string().optional(),
   stock: z.coerce.number().min(0, "Stock cannot be negative").default(0),
   price: z.coerce.number().positive("Price must be a positive number").default(0.01),
-  supplier: z.string().min(1, "Please select a supplier"), // Changed min from 2 to 1 for consistency
+  supplier: z.string().min(1, "Please select a supplier"),
   reorderLevel: z.coerce.number().min(0, "Reorder level cannot be negative").optional(),
   expiryDate: z.date().optional(),
   unit: z.string().optional(),
@@ -266,16 +265,19 @@ export default function InventoryManagementPage() {
         } else { 
           currentItemStock -= data.quantity;
           if (currentItemStock < 0) {
-            toast({ title: "Adjustment Error", description: "Stock cannot go below zero.", variant: "destructive" });
-            currentItemStock = 0; // Corrected to set to 0 instead of returning original item
+            currentItemStock = 0; 
           }
         }
-        newStockValue = currentItemStock; // Capture the new stock value for the toast
+        newStockValue = currentItemStock;
         return { ...item, stock: currentItemStock, lastRestocked: formatISO(new Date()) };
       }
       return item;
     }));
-    toast({ title: "Stock Adjusted", description: `Stock for ${itemToAdjustStock.name} updated. New stock: ${newStockValue}`});
+    if (itemToAdjustStock.stock - data.quantity < 0 && data.adjustmentType === 'out') {
+         toast({ title: "Adjustment Error", description: "Stock cannot go below zero. Stock set to 0.", variant: "destructive" });
+    } else {
+        toast({ title: "Stock Adjusted", description: `Stock for ${itemToAdjustStock.name} updated. New stock: ${newStockValue}`});
+    }
     handleCloseStockAdjustmentDialog();
   };
   
@@ -605,3 +607,4 @@ export default function InventoryManagementPage() {
     </div>
   );
 }
+

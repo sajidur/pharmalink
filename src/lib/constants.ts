@@ -1,6 +1,6 @@
 
 import type { Medication, Order, CompletedSaleData } from '@/types';
-import { addMonths, formatISO, subDays } from 'date-fns'; // Added subDays
+import { addMonths, formatISO, subDays } from 'date-fns';
 
 const baseToday = new Date(); // Use a fixed base date for all calculations
 
@@ -129,4 +129,6 @@ export const MOCK_ORDERS: Order[] = [
 ];
 
 export let MOCK_COMPLETED_SALES: CompletedSaleData[] = [];
+
+export const MOCK_SUPPLIER_NAMES = ['PharmaSupply Co.', 'MediSource Inc.', 'NutriLife Ltd.', 'General Meds', 'Wellness Supplies'];
     
