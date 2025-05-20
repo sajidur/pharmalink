@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import type { CompletedSaleData } from '@/types';
 import { MOCK_COMPLETED_SALES } from '@/lib/constants';
 import {
@@ -23,11 +23,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
 import { useToast } from '@/hooks/use-toast';
-import { FileArchive, MoreHorizontal, Eye, Edit, Trash2 } from 'lucide-react';
+import { FileArchive, MoreHorizontal, Eye, Edit, Trash2, Search } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { InvoiceDialog } from '@/components/pos/invoice-dialog';
-import { useRouter } from 'next/navigation'; // Import useRouter
+import { useRouter } from 'next/navigation';
 
 export default function SalesInvoicesPage() {
   const [invoices, setInvoices] = useState<CompletedSaleData[]>(MOCK_COMPLETED_SALES);
@@ -35,9 +36,10 @@ export default function SalesInvoicesPage() {
   const [selectedInvoiceForView, setSelectedInvoiceForView] = useState<CompletedSaleData | null>(null);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [invoiceToDelete, setInvoiceToDelete] = useState<CompletedSaleData | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
   
   const { toast } = useToast();
-  const router = useRouter(); // Initialize router
+  const router = useRouter();
 
   const handleViewInvoice = (invoice: CompletedSaleData) => {
     setSelectedInvoiceForView(invoice);
@@ -67,6 +69,19 @@ export default function SalesInvoicesPage() {
     router.push(`/admin/pos?modifyOrderId=${invoice.orderId}`);
   };
 
+  const filteredInvoices = useMemo(() => {
+    if (!searchTerm.trim()) {
+      return invoices;
+    }
+    const lowercasedSearchTerm = searchTerm.toLowerCase();
+    return invoices.filter(invoice => {
+      const customerMatch = invoice.customerName?.toLowerCase().includes(lowercasedSearchTerm);
+      const amountMatch = String(invoice.total.toFixed(2)).includes(lowercasedSearchTerm);
+      const itemMatch = invoice.cart.some(item => item.name.toLowerCase().includes(lowercasedSearchTerm));
+      return customerMatch || amountMatch || itemMatch;
+    });
+  }, [invoices, searchTerm]);
+
   return (
     <div className="container mx-auto">
       <header className="mb-6">
@@ -79,8 +94,17 @@ export default function SalesInvoicesPage() {
       <Card className="shadow-xl">
         <CardHeader>
           <CardTitle>Invoice List</CardTitle>
-          <CardDescription>Total {invoices.length} invoices recorded.</CardDescription>
-          {/* Add search/filter capabilities here later */}
+          <CardDescription>Total {filteredInvoices.length} of {invoices.length} invoices showing.</CardDescription>
+          <div className="relative mt-4">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              type="search"
+              placeholder="Search by Customer, Amount, or Item..."
+              className="pl-8 w-full sm:w-2/3 lg:w-1/2"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
         </CardHeader>
         <CardContent>
           <Table>
@@ -94,14 +118,14 @@ export default function SalesInvoicesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {invoices.length === 0 && (
+              {filteredInvoices.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
-                    No invoices found.
+                    {searchTerm ? `No invoices found matching "${searchTerm}".` : "No invoices found."}
                   </TableCell>
                 </TableRow>
               )}
-              {invoices.map(invoice => (
+              {filteredInvoices.map(invoice => (
                 <TableRow key={invoice.orderId}>
                   <TableCell className="font-medium">{invoice.orderId}</TableCell>
                   <TableCell>{invoice.customerName || 'N/A'}</TableCell>
@@ -166,3 +190,4 @@ export default function SalesInvoicesPage() {
     </div>
   );
 }
+
