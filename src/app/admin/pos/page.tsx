@@ -11,7 +11,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MOCK_MEDICATIONS } from '@/lib/constants';
 import type { Medication } from '@/types';
-import { ShoppingBag, Search, PlusCircle, MinusCircle, Trash2, UserCircle, CreditCard, Percent, ShoppingCart, Receipt } from "lucide-react";
+import { ShoppingCart, Search, PlusCircle, MinusCircle, Trash2, UserCircle, CreditCard, Percent, Receipt } from "lucide-react";
 import Image from 'next/image';
 import { InvoiceDialog } from '@/components/pos/invoice-dialog';
 import { useToast } from '@/hooks/use-toast';
@@ -34,7 +34,7 @@ interface CompletedSaleData {
 
 export default function POSPage() {
   const [searchTerm, setSearchTerm] = useState('');
-  const [searchResults, setSearchResults] = useState<Medication[]>([]);
+  const [searchResults, setSearchResults] = useState<Medication[]>(MOCK_MEDICATIONS); // Load all items initially
   const [cart, setCart] = useState<POSCartItem[]>([]);
   const [selectedCustomer, setSelectedCustomer] = useState<string | undefined>("walk-in");
   const [discount, setDiscount] = useState<number>(0); // Percentage discount
@@ -43,15 +43,15 @@ export default function POSPage() {
   const { toast } = useToast();
 
   useEffect(() => {
-    if (!searchTerm.trim()) {
-      setSearchResults([]);
-      return;
+    if (searchTerm.trim()) {
+      const results = MOCK_MEDICATIONS.filter(med =>
+        med.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (med.category && med.category.toLowerCase().includes(searchTerm.toLowerCase()))
+      ).slice(0, 10); // Keep slicing for active search to keep list manageable
+      setSearchResults(results);
+    } else {
+      setSearchResults(MOCK_MEDICATIONS); // If search term is cleared, show all items
     }
-    const results = MOCK_MEDICATIONS.filter(med =>
-      med.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (med.category && med.category.toLowerCase().includes(searchTerm.toLowerCase()))
-    ).slice(0, 10);
-    setSearchResults(results);
   }, [searchTerm]);
 
   const handleAddToCart = (medication: Medication) => {
@@ -137,6 +137,7 @@ export default function POSPage() {
     setCart([]);
     setDiscount(0);
     setSelectedCustomer("walk-in"); 
+    setSearchTerm(''); // Clear search term after sale
 
     toast({ title: "Sale Processed", description: "Invoice generated successfully." });
   };
@@ -145,7 +146,7 @@ export default function POSPage() {
     <div className="container mx-auto">
       <header className="mb-6">
         <h1 className="text-3xl font-bold text-primary flex items-center">
-          <ShoppingBag className="mr-3 h-8 w-8" /> Point of Sale
+          <ShoppingCart className="mr-3 h-8 w-8" /> Point of Sale
         </h1>
         <p className="text-muted-foreground">Process sales and generate invoices.</p>
       </header>
@@ -165,13 +166,13 @@ export default function POSPage() {
                   onChange={e => setSearchTerm(e.target.value)}
                   className="flex-grow"
                 />
-                {/* Search button removed as search is live */}
               </div>
             </CardContent>
             <CardContent>
-              <Label>Search Results ({searchResults.length})</Label>
+              <Label>Available Items ({searchResults.length})</Label>
               <ScrollArea className="h-96 border rounded-md mt-2">
-                {searchResults.length === 0 && <p className="p-4 text-muted-foreground text-center">No medications found or search not initiated.</p>}
+                {searchResults.length === 0 && searchTerm.trim() && <p className="p-4 text-muted-foreground text-center">No medications found for &quot;{searchTerm}&quot;.</p>}
+                {searchResults.length === 0 && !searchTerm.trim() && <p className="p-4 text-muted-foreground text-center">No medications available.</p>}
                 <div className="p-2 space-y-2">
                   {searchResults.map(med => (
                     <Card key={med.id} className="flex items-center p-2 gap-3">
