@@ -18,7 +18,8 @@ import {
   Home, ShoppingCart, BrainCircuit, Users, LogIn, ScrollText, Settings,
   PackageSearch, Pill, BarChart3, CalendarDays, CalendarRange, ShoppingBag, 
   Contact, Truck as SupplierIcon, Megaphone, UserCog, Mail as NewsletterIcon,
-  LayoutDashboard, Coins, FileText, Receipt, BookUser, MessagesSquare, FileArchive
+  LayoutDashboard, Coins, FileText, Receipt, BookUser, MessagesSquare, FileArchive,
+  Scale, Landmark, ArrowLeftRight, TrendingUp
 } from 'lucide-react';
 import { PharmaLinkLogo } from '@/components/icons/PharmaLinkLogo';
 import React from 'react';
@@ -51,6 +52,10 @@ const navItems = [
   { href: '/admin/financials/accounts-receivable', label: 'Accounts Receivable', icon: Coins },
   { href: '/admin/financials/accounts-payable', label: 'Accounts Payable', icon: FileText },
   { href: '/admin/financials/expenses', label: 'Expense Management', icon: Receipt },
+  { href: '/admin/financials/trial-balance', label: 'Trial Balance', icon: Scale },
+  { href: '/admin/financials/balance-sheet', label: 'Balance Sheet', icon: Landmark },
+  { href: '/admin/financials/cash-flow', label: 'Cash Flow', icon: ArrowLeftRight },
+  { href: '/admin/financials/income-statement', label: 'Income Statement', icon: TrendingUp },
   
   { type: 'separator', label: 'Engagement' },
   { href: '/admin/marketing', label: 'Marketing', icon: Megaphone },
@@ -117,4 +122,3 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </SidebarProvider>
   );
 }
-    

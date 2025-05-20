@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { BookUser, MoreHorizontal, PlusCircle, Search, Edit3, Trash2 } from "lucide-react"; // Changed Edit2 to Edit3
+import { BookUser, MoreHorizontal, PlusCircle, Search, Edit3, Trash2 } from "lucide-react";
 import { useForm, type SubmitHandler, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -33,13 +33,17 @@ interface Account {
 
 const MOCK_ACCOUNTS_INITIAL: Account[] = [
   { id: 'ACC001', name: 'Cash on Hand', type: 'Asset', description: 'Physical cash available in the pharmacy', status: 'Active' },
-  { id: 'ACC002', name: 'Bank Account - Checking', type: 'Asset', description: 'Primary checking account for operations', status: 'Active' },
-  { id: 'ACC003', name: 'Inventory - Medications', type: 'Asset', description: 'Value of medications in stock', status: 'Active' },
+  { id: 'ACC002', name: 'Main Business Checking Account', type: 'Asset', description: 'Primary operational bank account', status: 'Active' },
+  { id: 'ACC003', name: 'Savings Account - Business', type: 'Asset', description: 'Business savings account', status: 'Active' },
+  { id: 'ACC004', name: 'Inventory - Medications', type: 'Asset', description: 'Value of medications in stock', status: 'Active' },
   { id: 'ACC101', name: 'Accounts Payable - Suppliers', type: 'Liability', description: 'Money owed to suppliers', status: 'Active' },
+  { id: 'ACC102', name: 'Credit Card Payable', type: 'Liability', description: 'Outstanding balance on business credit card', status: 'Active' },
   { id: 'ACC201', name: 'Owner\'s Equity', type: 'Equity', description: 'Owner\'s investment in the business', status: 'Active' },
   { id: 'ACC301', name: 'Sales - Medications', type: 'Income', description: 'Revenue from medication sales', status: 'Active' },
+  { id: 'ACC302', name: 'Sales - OTC Products', type: 'Income', description: 'Revenue from Over-The-Counter product sales', status: 'Active' },
   { id: 'ACC401', name: 'Rent Expense', type: 'Expense', description: 'Monthly rent for the pharmacy premises', status: 'Active' },
-  { id: 'ACC402', name: 'Utilities Expense', type: 'Expense', description: 'Electricity, water, internet bills', status: 'Inactive' },
+  { id: 'ACC402', name: 'Utilities Expense', type: 'Expense', description: 'Electricity, water, internet bills', status: 'Active' },
+  { id: 'ACC403', name: 'Salaries Expense', type: 'Expense', description: 'Staff salaries and wages', status: 'Active' },
 ];
 
 const accountSchema = z.object({
@@ -138,7 +142,7 @@ export default function ChartOfAccountsPage() {
           <h1 className="text-3xl font-bold text-primary flex items-center">
             <BookUser className="mr-3 h-8 w-8" /> Chart of Accounts
           </h1>
-          <p className="text-muted-foreground">Manage your business's financial accounts structure.</p>
+          <p className="text-muted-foreground">Manage your business's financial accounts structure. Add asset accounts for bank setup.</p>
         </div>
         <Button className="mt-4 sm:mt-0" onClick={() => handleOpenFormDialog()}>
           <PlusCircle className="mr-2 h-4 w-4" /> Add New Account
@@ -152,14 +156,14 @@ export default function ChartOfAccountsPage() {
           <DialogHeader>
             <DialogTitle>{editingAccount ? "Edit Account" : "Add New Account"}</DialogTitle>
             <DialogDescription>
-              {editingAccount ? "Update account details." : "Define a new account for your financial records."}
+              {editingAccount ? "Update account details." : "Define a new account for your financial records. For bank accounts, select 'Asset' as type."}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit(handleFormSubmit)}>
             <div className="grid gap-4 py-4">
               <div className="space-y-1.5">
                 <Label htmlFor="acc_name">Account Name</Label>
-                <Input id="acc_name" {...register("name")} />
+                <Input id="acc_name" {...register("name")} placeholder="e.g., Main Business Checking Account"/>
                 {errors.name && <p className="text-destructive text-xs">{errors.name.message}</p>}
               </div>
               
@@ -182,7 +186,7 @@ export default function ChartOfAccountsPage() {
 
               <div className="space-y-1.5">
                 <Label htmlFor="acc_description">Description (Optional)</Label>
-                <Textarea id="acc_description" {...register("description")} placeholder="Briefly describe this account." />
+                <Textarea id="acc_description" {...register("description")} placeholder="Briefly describe this account. e.g., Primary operational bank account" />
                 {errors.description && <p className="text-destructive text-xs">{errors.description.message}</p>}
               </div>
             </div>
@@ -213,7 +217,7 @@ export default function ChartOfAccountsPage() {
       <Card className="shadow-xl">
         <CardHeader>
           <CardTitle>Accounts List</CardTitle>
-          <CardDescription>All defined financial accounts for your pharmacy.</CardDescription>
+          <CardDescription>All defined financial accounts for your pharmacy. Bank accounts are typically 'Asset' type.</CardDescription>
           <div className="relative mt-4">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
@@ -287,5 +291,3 @@ export default function ChartOfAccountsPage() {
     </div>
   );
 }
-
-    
