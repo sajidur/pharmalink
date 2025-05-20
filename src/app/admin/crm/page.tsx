@@ -1,11 +1,15 @@
 
 "use client";
 
+import React, { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { UserCog, UserPlus, ListChecks, MessageSquare } from "lucide-react"; // UserCog as main icon
+import { UserCog, UserPlus, ListChecks, MessageSquare } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
 
 export default function CrmPage() {
+  const [isAddContactDialogOpen, setIsAddContactDialogOpen] = useState(false);
+
   return (
     <div className="container mx-auto">
       <header className="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center">
@@ -15,9 +19,30 @@ export default function CrmPage() {
           </h1>
           <p className="text-muted-foreground">Customer Relationship Management.</p>
         </div>
-        <Button className="mt-4 sm:mt-0">
-            <UserPlus className="mr-2 h-4 w-4" /> Add New Contact
-        </Button>
+        <Dialog open={isAddContactDialogOpen} onOpenChange={setIsAddContactDialogOpen}>
+          <DialogTrigger asChild>
+            <Button className="mt-4 sm:mt-0">
+                <UserPlus className="mr-2 h-4 w-4" /> Add New Contact
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle>Add New Contact</DialogTitle>
+              <DialogDescription>
+                The form to add a new contact will be implemented here.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="py-4 text-center text-muted-foreground">
+              Contact form fields will appear here.
+            </div>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button type="button" variant="outline">Cancel</Button>
+              </DialogClose>
+              <Button type="button" disabled>Save Contact (Disabled)</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </header>
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 mb-6">

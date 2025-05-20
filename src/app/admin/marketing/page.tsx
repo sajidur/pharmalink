@@ -1,11 +1,15 @@
 
 "use client";
 
+import React, { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Megaphone, PlusCircle, BarChart2, Send, Users } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
 
 export default function MarketingPage() {
+  const [isCreateCampaignDialogOpen, setIsCreateCampaignDialogOpen] = useState(false);
+
   return (
     <div className="container mx-auto">
       <header className="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center">
@@ -15,9 +19,30 @@ export default function MarketingPage() {
           </h1>
           <p className="text-muted-foreground">Manage marketing campaigns, promotions, and analytics.</p>
         </div>
-         <Button className="mt-4 sm:mt-0">
-          <PlusCircle className="mr-2 h-4 w-4" /> Create New Campaign
-        </Button>
+        <Dialog open={isCreateCampaignDialogOpen} onOpenChange={setIsCreateCampaignDialogOpen}>
+          <DialogTrigger asChild>
+            <Button className="mt-4 sm:mt-0">
+              <PlusCircle className="mr-2 h-4 w-4" /> Create New Campaign
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle>Create New Marketing Campaign</DialogTitle>
+              <DialogDescription>
+                The form to create a new marketing campaign will be implemented here.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="py-4 text-center text-muted-foreground">
+              Campaign creation form fields will appear here (e.g., Campaign Name, Budget, Target Audience, etc.).
+            </div>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button type="button" variant="outline">Cancel</Button>
+              </DialogClose>
+              <Button type="button" disabled>Save Campaign (Disabled)</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </header>
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 mb-6">
