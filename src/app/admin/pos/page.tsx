@@ -15,16 +15,54 @@ import { ShoppingCart, Search, PlusCircle, MinusCircle, Trash2, UserCircle, Cred
 import Image from 'next/image';
 import { InvoiceDialog } from '@/components/pos/invoice-dialog';
 import { useToast } from '@/hooks/use-toast';
+import { useSearchParams, useRouter } from 'next/navigation';
+
+// Define MOCK_CUSTOMERS_NAMES here or import if it's in constants
+const MOCK_CUSTOMERS_NAMES: Record<string, string> = {
+    "walk-in": "Walk-in Customer",
+    "CUST001": "Alice Wonderland",
+    "CUST002": "Bob The Builder",
+};
+
 
 export default function POSPage() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  
   const [searchTerm, setSearchTerm] = useState('');
-  const [searchResults, setSearchResults] = useState<Medication[]>(MOCK_MEDICATIONS); // Load all items initially
+  const [searchResults, setSearchResults] = useState<Medication[]>(MOCK_MEDICATIONS);
   const [cart, setCart] = useState<POSCartItem[]>([]);
   const [selectedCustomer, setSelectedCustomer] = useState<string | undefined>("walk-in");
-  const [discount, setDiscount] = useState<number>(0); // Percentage discount
+  const [discount, setDiscount] = useState<number>(0);
   const [isInvoiceDialogOpen, setIsInvoiceDialogOpen] = useState(false);
   const [completedSaleData, setCompletedSaleData] = useState<CompletedSaleData | null>(null);
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const { toast } = useToast();
+
+  useEffect(() => {
+    const orderIdToModify = searchParams.get('modifyOrderId');
+    if (orderIdToModify && !editingOrderId) { // Check !editingOrderId to prevent re-loading if already in edit mode from this load
+      const saleToModify = MOCK_COMPLETED_SALES.find(sale => sale.orderId === orderIdToModify);
+      if (saleToModify) {
+        // Ensure cart items are compatible with POSCartItem structure.
+        // If Medication and POSCartItem structures diverge significantly, mapping might be needed here.
+        // For now, assuming direct compatibility or that POSCartItem includes all needed Medication fields.
+        setCart(saleToModify.cart.map(item => ({
+            ...item, // Spread existing POSCartItem properties
+            // Find corresponding medication from MOCK_MEDICATIONS to get latest stock, etc. if needed
+            // For simplicity, we'll use the stock from the saved cart item for now.
+            // If you need live stock, you'd fetch MOCK_MEDICATIONS.find(m => m.id === item.id).stock
+        })));
+        setSelectedCustomer(Object.keys(MOCK_CUSTOMERS_NAMES).find(key => MOCK_CUSTOMERS_NAMES[key] === saleToModify.customerName) || "walk-in");
+        setDiscount(saleToModify.discountApplied || 0);
+        setEditingOrderId(orderIdToModify);
+        toast({ title: "Modifying Invoice", description: `Loaded invoice ${orderIdToModify} for editing.` });
+      } else {
+        toast({ title: "Error", description: `Invoice ${orderIdToModify} not found for modification.`, variant: "destructive" });
+        router.replace('/admin/pos'); // Clear invalid query param
+      }
+    }
+  }, [searchParams, editingOrderId, router]); // Add router to dependencies
 
   useEffect(() => {
     if (searchTerm.trim()) {
@@ -51,13 +89,12 @@ export default function POSPage() {
           return prevCart;
         }
       }
-      // When adding to cart, create a POSCartItem with relevant Medication fields
       const cartItem: POSCartItem = {
         id: medication.id,
         name: medication.name,
         price: medication.price,
         quantity: 1,
-        stock: medication.stock, // Capture stock at time of adding
+        stock: medication.stock,
         imageUrl: medication.imageUrl,
         unit: medication.unit,
         dataAiHint: medication.dataAiHint,
@@ -91,7 +128,7 @@ export default function POSPage() {
   const taxableAmount = useMemo(() => subtotal - discountAmount, [subtotal, discountAmount]);
   const taxRate = 0.05; // 5% tax rate
   const tax = useMemo(() => taxableAmount * taxRate, [taxableAmount, taxRate]);
-  const total = useMemo(() => taxableAmount + tax, [taxableAmount, tax]);
+  const total = useMemo(() => taxableAmount + tax, [taxableAmount, taxRate]);
 
   const handleDiscountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     let value = parseFloat(e.target.value);
@@ -109,16 +146,10 @@ export default function POSPage() {
       return;
     }
 
-    const MOCK_CUSTOMERS_NAMES: Record<string, string> = {
-        "walk-in": "Walk-in Customer",
-        "CUST001": "Alice Wonderland",
-        "CUST002": "Bob The Builder",
-    };
-
     const customerName = selectedCustomer ? MOCK_CUSTOMERS_NAMES[selectedCustomer] : "Walk-in Customer";
     
-    const saleData: CompletedSaleData = {
-      cart, // cart items are already POSCartItem
+    const currentSaleData: CompletedSaleData = {
+      cart,
       customerName: customerName,
       subtotal,
       discountApplied: discount,
@@ -126,31 +157,42 @@ export default function POSPage() {
       taxableAmount,
       tax,
       total,
-      orderId: `INV-${Date.now().toString().slice(-6)}`,
+      orderId: editingOrderId || `INV-${Date.now().toString().slice(-6)}`,
       saleDate: new Date().toISOString(),
     };
     
-    MOCK_COMPLETED_SALES.push(saleData); // Store the completed sale
-    setCompletedSaleData(saleData);
+    if (editingOrderId) {
+      const saleIndex = MOCK_COMPLETED_SALES.findIndex(sale => sale.orderId === editingOrderId);
+      if (saleIndex > -1) {
+        MOCK_COMPLETED_SALES[saleIndex] = currentSaleData;
+        toast({ title: "Sale Modified", description: `Invoice ${editingOrderId} updated successfully.` });
+      } else {
+        toast({ title: "Error Modifying Sale", description: `Could not find invoice ${editingOrderId} to update. Saving as new.`, variant: "destructive" });
+        MOCK_COMPLETED_SALES.push(currentSaleData); // Fallback to creating new
+      }
+    } else {
+      MOCK_COMPLETED_SALES.push(currentSaleData);
+      toast({ title: "Sale Processed", description: "Invoice generated successfully." });
+    }
+    
+    setCompletedSaleData(currentSaleData);
     setIsInvoiceDialogOpen(true);
-
-    // TODO: Update global medication stock based on items sold
-    // This is a complex part if MOCK_MEDICATIONS is used elsewhere and expected to be live.
-    // For now, POSCartItem.stock represents stock at time of adding to cart.
 
     setCart([]);
     setDiscount(0);
     setSelectedCustomer("walk-in"); 
     setSearchTerm(''); 
+    setEditingOrderId(null); // Reset editing mode
 
-    toast({ title: "Sale Processed", description: "Invoice generated successfully." });
+    // Clear the query parameter from URL after processing
+    router.replace('/admin/pos', undefined); 
   };
 
   return (
     <div className="container mx-auto">
       <header className="mb-6">
         <h1 className="text-3xl font-bold text-primary flex items-center">
-          <ShoppingCart className="mr-3 h-8 w-8" /> Point of Sale
+          <ShoppingCart className="mr-3 h-8 w-8" /> Point of Sale {editingOrderId && <span className="text-lg text-accent ml-2">(Modifying Invoice: {editingOrderId})</span>}
         </h1>
         <p className="text-muted-foreground">Process sales and generate invoices.</p>
       </header>
@@ -212,8 +254,10 @@ export default function POSPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="walk-in">Walk-in Customer</SelectItem>
-                    <SelectItem value="CUST001">Alice Wonderland</SelectItem>
-                    <SelectItem value="CUST002">Bob The Builder</SelectItem>
+                    {Object.entries(MOCK_CUSTOMERS_NAMES).map(([id, name]) => {
+                        if (id === "walk-in") return null; // Already handled
+                        return <SelectItem key={id} value={id}>{name}</SelectItem>;
+                    })}
                   </SelectContent>
                 </Select>
               </div>
@@ -288,7 +332,7 @@ export default function POSPage() {
             </CardContent>
             <CardFooter className="flex flex-col gap-2">
               <Button className="w-full" disabled={cart.length === 0} onClick={handleProceedToPayment}>
-                <CreditCard className="mr-2 h-4 w-4" /> Proceed to Payment
+                <CreditCard className="mr-2 h-4 w-4" /> {editingOrderId ? "Update Sale" : "Proceed to Payment"}
               </Button>
             </CardFooter>
           </Card>

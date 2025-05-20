@@ -26,7 +26,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from '@/hooks/use-toast';
 import { FileArchive, MoreHorizontal, Eye, Edit, Trash2 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
-import { InvoiceDialog } from '@/components/pos/invoice-dialog'; // Import the InvoiceDialog
+import { InvoiceDialog } from '@/components/pos/invoice-dialog';
+import { useRouter } from 'next/navigation'; // Import useRouter
 
 export default function SalesInvoicesPage() {
   const [invoices, setInvoices] = useState<CompletedSaleData[]>(MOCK_COMPLETED_SALES);
@@ -36,6 +37,7 @@ export default function SalesInvoicesPage() {
   const [invoiceToDelete, setInvoiceToDelete] = useState<CompletedSaleData | null>(null);
   
   const { toast } = useToast();
+  const router = useRouter(); // Initialize router
 
   const handleViewInvoice = (invoice: CompletedSaleData) => {
     setSelectedInvoiceForView(invoice);
@@ -62,10 +64,7 @@ export default function SalesInvoicesPage() {
   };
 
   const handleModifyInvoice = (invoice: CompletedSaleData) => {
-    // For now, "Modify" will behave like "View".
-    // True modification (e.g., reloading POS) is a more complex feature.
-    handleViewInvoice(invoice);
-    toast({ title: "Modify Invoice", description: "Viewing invoice details. Full POS reload for modification is a future feature." });
+    router.push(`/admin/pos?modifyOrderId=${invoice.orderId}`);
   };
 
   return (
@@ -122,7 +121,7 @@ export default function SalesInvoicesPage() {
                           <Eye className="mr-2 h-4 w-4" /> View Details
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleModifyInvoice(invoice)}>
-                          <Edit className="mr-2 h-4 w-4" /> Modify (View)
+                          <Edit className="mr-2 h-4 w-4" /> Modify
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem 
