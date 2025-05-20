@@ -7,8 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { PackageSearch, MoreHorizontal, PlusCircle, Search, Filter, AlertTriangle, Info, CheckCircle, Edit3, Trash2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -17,10 +17,9 @@ import { useForm, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { DatePicker } from "@/components/ui/date-picker";
-import { format, parseISO, differenceInDays, isBefore, isValid } from 'date-fns';
-import { MOCK_MEDICATIONS } from '@/lib/constants'; // Assuming MOCK_MEDICATIONS has expiryDate and reorderLevel
+import { format, parseISO, differenceInDays, isBefore, isValid, formatISO } from 'date-fns'; // Added formatISO
+import { MOCK_MEDICATIONS } from '@/lib/constants';
 
-// InventoryItem type matches Medication type structure from constants for consistency
 interface InventoryItem {
   id: string;
   name: string;
@@ -28,14 +27,14 @@ interface InventoryItem {
   stock: number;
   price: number;
   supplier: string;
-  lastRestocked: string; // Should be ISO string
+  lastRestocked: string;
   reorderLevel?: number;
-  expiryDate?: string; // ISO string
-  imageUrl: string; // Added from Medication type
-  dataAiHint?: string; // Added from Medication type
-  unit?: string; // Added from Medication type
-  dosageForm?: string; // Added from Medication type
-  manufacturer?: string; // Added from Medication type
+  expiryDate?: string;
+  imageUrl: string;
+  dataAiHint?: string;
+  unit?: string;
+  dosageForm?: string;
+  manufacturer?: string;
 }
 
 const MOCK_SUPPLIER_NAMES = ['PharmaSupply Co.', 'MediSource Inc.', 'NutriLife Ltd.', 'General Meds', 'Wellness Supplies'];
@@ -50,7 +49,6 @@ const inventoryItemSchema = z.object({
   reorderLevel: z.coerce.number().min(0, "Reorder level cannot be negative").optional(),
   expiryDate: z.date().optional(),
   unit: z.string().optional(),
-  // imageUrl and dataAiHint are typically not part of an add/edit form directly for simplicity here
 }).refine(data => {
   if (data.category === 'add_new_category' && (!data.newCategoryName || data.newCategoryName.trim().length < 2)) {
     return false;
@@ -68,7 +66,8 @@ const EXPIRY_WARNING_DAYS = 30;
 export default function InventoryManagementPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCategory, setFilterCategory] = useState('all');
-  const [inventory, setInventory] = useState<InventoryItem[]>(MOCK_MEDICATIONS.map(med => ({...med, lastRestocked: formatISO(new Date()) }))); // Adapt MOCK_MEDICATIONS
+  // Initialize inventory, overriding lastRestocked from MOCK_MEDICATIONS with current date
+  const [inventory, setInventory] = useState<InventoryItem[]>(MOCK_MEDICATIONS.map(med => ({...med, lastRestocked: med.lastRestocked || formatISO(new Date()) })));
   
   const [isItemFormOpen, setIsItemFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
@@ -109,15 +108,14 @@ export default function InventoryManagementPage() {
         price: editingItem.price,
         supplier: editingItem.supplier,
         reorderLevel: editingItem.reorderLevel,
-        expiryDate: editingItem.expiryDate ? parseISO(editingItem.expiryDate) : undefined,
+        expiryDate: editingItem.expiryDate && isValid(parseISO(editingItem.expiryDate)) ? parseISO(editingItem.expiryDate) : undefined,
         unit: editingItem.unit,
-        newCategoryName: '', // Reset new category name
+        newCategoryName: '',
       });
-       // Ensure the selected category is available in the dropdown for editing
       if (!availableCategories.includes(editingItem.category)) {
         setAvailableCategories(prev => Array.from(new Set([...prev, editingItem.category])).sort());
       }
-      setIsAddingNewCategory(false); // Ensure new category input is hidden when editing
+      setIsAddingNewCategory(false);
     } else {
       form.reset();
     }
@@ -128,7 +126,7 @@ export default function InventoryManagementPage() {
       setIsAddingNewCategory(true);
     } else {
       setIsAddingNewCategory(false);
-      if(!editingItem || watchCategory !== editingItem.category) { // Only clear if not editing or category changed
+      if(!editingItem || watchCategory !== editingItem?.category) { 
          form.setValue('newCategoryName', ''); 
       }
     }
@@ -162,7 +160,7 @@ export default function InventoryManagementPage() {
       }
     }
 
-    const itemData: Omit<InventoryItem, 'id' | 'lastRestocked' | 'imageUrl' | 'dataAiHint' | 'dosageForm' | 'manufacturer'> = {
+    const itemData: Omit<InventoryItem, 'id' | 'lastRestocked' | 'imageUrl' | 'dataAiHint' | 'dosageForm' | 'manufacturer'> & { lastRestocked?: string } = {
       name: data.name,
       category: finalItemCategory,
       stock: data.stock,
@@ -174,15 +172,19 @@ export default function InventoryManagementPage() {
     };
 
     if (editingItem) {
-      setInventory(prev => prev.map(i => i.id === editingItem.id ? { ...editingItem, ...itemData } : i));
+      // Preserve existing lastRestocked, imageUrl etc. when editing
+      setInventory(prev => prev.map(i => i.id === editingItem.id ? { 
+        ...editingItem, 
+        ...itemData,
+        // lastRestocked will not be changed by this form
+      } : i));
     } else {
       const newItem: InventoryItem = {
         ...itemData,
         id: `MED${String(Date.now()).slice(-4)}`,
-        lastRestocked: formatISO(new Date()),
-        imageUrl: 'https://placehold.co/300x200.png', // Default placeholder
-        dataAiHint: 'medicine product', // Default hint
-        // Dosage form & manufacturer could be added to the form if needed
+        lastRestocked: formatISO(new Date()), // Set lastRestocked for new items
+        imageUrl: 'https://placehold.co/300x200.png',
+        dataAiHint: 'medicine product',
       };
       setInventory(prev => [...prev, newItem]);
     }
@@ -471,7 +473,7 @@ export default function InventoryManagementPage() {
                     <expiryStatus.Icon className={`mr-1.5 h-4 w-4 ${expiryStatus.color === 'text-foreground' ? 'text-muted-foreground': '' }`} />
                     {expiryStatus.text}
                   </TableCell>
-                  <TableCell>{item.lastRestocked ? format(parseISO(item.lastRestocked), 'PP') : 'N/A'}</TableCell>
+                  <TableCell>{item.lastRestocked && isValid(parseISO(item.lastRestocked)) ? format(parseISO(item.lastRestocked), 'PP') : 'N/A'}</TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

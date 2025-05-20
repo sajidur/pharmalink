@@ -1,9 +1,8 @@
 
-
 import type { Medication, Order, CompletedSaleData } from '@/types';
-import { addMonths, formatISO } from 'date-fns';
+import { addMonths, formatISO, subDays } from 'date-fns'; // Added subDays
 
-const today = new Date();
+const baseToday = new Date(); // Use a fixed base date for all calculations
 
 export const MOCK_MEDICATIONS: Medication[] = [
   {
@@ -19,9 +18,9 @@ export const MOCK_MEDICATIONS: Medication[] = [
     unit: 'box of 24',
     dataAiHint: 'pills medicine',
     reorderLevel: 50,
-    expiryDate: formatISO(addMonths(today, 12)), // Expires in 12 months
+    expiryDate: formatISO(addMonths(new Date(baseToday), 12)), 
     supplier: 'PharmaSupply Co.',
-    lastRestocked: formatISO(new Date(today.setDate(today.getDate() - 10))),
+    lastRestocked: formatISO(subDays(new Date(baseToday), 10)),
   },
   {
     id: 'med2',
@@ -36,16 +35,16 @@ export const MOCK_MEDICATIONS: Medication[] = [
     unit: 'bottle of 30',
     dataAiHint: 'capsules antibiotic',
     reorderLevel: 25,
-    expiryDate: formatISO(addMonths(today, 6)), // Expires in 6 months
+    expiryDate: formatISO(addMonths(new Date(baseToday), 6)), 
     supplier: 'MediSource Inc.',
-    lastRestocked: formatISO(new Date(today.setDate(today.getDate() - 5))),
+    lastRestocked: formatISO(subDays(new Date(baseToday), 5)),
   },
   {
     id: 'med3',
     name: 'Ibuprofen 200mg Liquid',
     price: 8.75,
     description: 'Anti-inflammatory drug for pain, fever, and swelling. Suitable for children.',
-    stock: 10, // Low stock for testing reorder level
+    stock: 10, 
     imageUrl: 'https://placehold.co/300x200.png',
     category: 'Pain Relief',
     dosageForm: 'Liquid',
@@ -53,9 +52,9 @@ export const MOCK_MEDICATIONS: Medication[] = [
     unit: '100ml bottle',
     dataAiHint: 'syrup bottle',
     reorderLevel: 20,
-    expiryDate: formatISO(addMonths(today, 2)), // Nearing expiry
+    expiryDate: formatISO(addMonths(new Date(baseToday), 2)), 
     supplier: 'PharmaSupply Co.',
-    lastRestocked: formatISO(new Date(today.setDate(today.getDate() - 20))),
+    lastRestocked: formatISO(subDays(new Date(baseToday), 20)),
   },
   {
     id: 'med4',
@@ -70,9 +69,9 @@ export const MOCK_MEDICATIONS: Medication[] = [
     unit: 'tube of 20',
     dataAiHint: 'vitamin tablets',
     reorderLevel: 70,
-    expiryDate: formatISO(addMonths(today, -1)), // Expired
+    expiryDate: formatISO(addMonths(new Date(baseToday), -1)), 
     supplier: 'NutriLife Ltd.',
-    lastRestocked: formatISO(new Date(today.setDate(today.getDate() - 1))),
+    lastRestocked: formatISO(subDays(new Date(baseToday), 1)),
   },
   {
     id: 'med5',
@@ -87,9 +86,9 @@ export const MOCK_MEDICATIONS: Medication[] = [
     unit: 'pack of 10',
     dataAiHint: 'allergy pills',
     reorderLevel: 40,
-    expiryDate: formatISO(addMonths(today, 24)), // Expires in 24 months
+    expiryDate: formatISO(addMonths(new Date(baseToday), 24)), 
     supplier: 'MediSource Inc.',
-    lastRestocked: formatISO(new Date(today.setDate(today.getDate() - 30))),
+    lastRestocked: formatISO(subDays(new Date(baseToday), 30)),
   },
 ];
 
@@ -103,7 +102,7 @@ export const MOCK_ORDERS: Order[] = [
     ],
     totalAmount: (MOCK_MEDICATIONS[0].price * 2) + MOCK_MEDICATIONS[2].price,
     status: 'Pending',
-    orderDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), // 2 days ago
+    orderDate: subDays(new Date(baseToday), 2).toISOString(),
     shippingAddress: '123 Rabbit Hole Lane, Wonderland',
   },
   {
@@ -112,7 +111,7 @@ export const MOCK_ORDERS: Order[] = [
     items: [{ ...MOCK_MEDICATIONS[1], quantity: 1 }],
     totalAmount: MOCK_MEDICATIONS[1].price,
     status: 'Processing',
-    orderDate: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(), // 1 day ago
+    orderDate: subDays(new Date(baseToday), 1).toISOString(),
     shippingAddress: '456 Tool Street, Builderville',
   },
   {
@@ -124,11 +123,10 @@ export const MOCK_ORDERS: Order[] = [
     ],
     totalAmount: (MOCK_MEDICATIONS[3].price * 3) + MOCK_MEDICATIONS[4].price,
     status: 'Shipped',
-    orderDate: new Date().toISOString(),
+    orderDate: new Date(baseToday).toISOString(),
     shippingAddress: '789 Kite Avenue, Peanuts Town',
   },
 ];
 
-// Array to store completed sales from POS for the Sales Invoices page
 export let MOCK_COMPLETED_SALES: CompletedSaleData[] = [];
     
